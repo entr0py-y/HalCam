@@ -1,4 +1,5 @@
 import { video } from '../native'
+import { digicamMic } from './mic'
 
 // In Chrome and Android's web view, but not yet in TypeScript's own types.
 declare const MediaStreamTrackProcessor: new (o: { track: MediaStreamTrack }) => { readable: ReadableStream<AudioData> }
@@ -58,7 +59,7 @@ export class Recorder {
   async start(size: Size, turn: number) {
     this.failed = undefined
     await this.prepare(size)
-    this.audio = await this.oldMic().catch(e => { console.warn(e); return undefined })
+    this.audio = await this.listenIn().catch(e => { console.warn(e); return undefined })
     this.silent = !this.audio
     this.turn = turn
     this.waiting = []; this.opened = false; this.frames = 0; this.lastTime = 0; this.sending = Promise.resolve()
@@ -140,19 +141,10 @@ export class Recorder {
     this.sending.catch(e => { this.failed = e })
   }
 
-  /** Mono and narrow, like the pinhole mic on an old digicam. */
-  private async oldMic() {
-    const asking = navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false } })
-    // Long enough to answer the permission question. After that, record without sound instead of locking up.
-    let late = false
-    asking.then(s => { if (late) s.getTracks().forEach(t => t.stop()) }, () => {})
-    const mic = await Promise.race([asking, new Promise<never>((_, no) => setTimeout(() => { late = true; no(new Error('The microphone did not answer')) }, 15000))])
-    const ctx = new AudioContext(), out = new MediaStreamAudioDestinationNode(ctx, { channelCount: 1 })
-    const cut = (type: BiquadFilterType, frequency: number) => new BiquadFilterNode(ctx, { type, frequency })
-    ctx.createMediaStreamSource(mic).connect(cut('highpass', 250)).connect(cut('lowpass', 3800)).connect(new DynamicsCompressorNode(ctx, { threshold: -30, ratio: 6 })).connect(out)
-    void ctx.resume() // never wait for this: without a recent tap it can stay paused
-    const reader = new MediaStreamTrackProcessor({ track: out.stream.getAudioTracks()[0] }).readable.getReader()
-    return { ctx, mic, reader, rate: 48000, channels: 1, done: Promise.resolve() } as NonNullable<Recorder['audio']>
+  private async listenIn(): Promise<NonNullable<Recorder['audio']>> {
+    const { ctx, mic, out } = await digicamMic()
+    const reader = new MediaStreamTrackProcessor({ track: out.getAudioTracks()[0] }).readable.getReader()
+    return { ctx, mic, reader, rate: 48000, channels: 1, done: Promise.resolve() }
   }
 
   private async listen(a: NonNullable<Recorder['audio']>) {

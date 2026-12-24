@@ -2,13 +2,16 @@ import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Camera, type Facing } from './camera/camera'
 import { Recorder } from './camera/recorder'
+import { TapeRecorder } from './camera/tape'
+import type { Sheet } from './engine/canvas'
 import { develop, stampLayer, thumbnail, toOriginal, type Look } from './engine/develop'
 import { getEngine } from './engine/engine'
 import { QUALITY, qualityOf, RECIPES, recipeOf, tuned } from './engine/recipes'
 import { feel } from './haptics'
-import { catchBack, openLink, REPO, heldTurn, onVolumeKey, saveToGallery, screenLight } from './native'
+import { ios, lcdWidth } from './ios'
+import { catchBack, openLink, REPO, heldTurn, onBattery, onVolumeKey, saveToGallery, screenLight } from './native'
 import { newId, putShot } from './roll/store'
-import { clockText, fromInput, GRIDS, nextOf, stampText, toInput, type Settings } from './settings'
+import { clockText, fromInput, GRIDS, nextOf, openPicker, stampText, toInput, type Settings } from './settings'
 import { beep, irisSound, notchSound, shutterSound } from './sound'
 import { Body, type Key, type Mode, type Pad } from './ui/Body'
 import { Icon } from './ui/icons'
@@ -37,16 +40,17 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
   const [zoom, setZoom] = useState(1)
   const [maxZoom, setMaxZoom] = useState(4)
   const battery = useBattery()
+  const [lcd] = useState(lcdWidth)
 
   const view = useRef<HTMLCanvasElement>(null)
   const thumbs = useRef(new Map<string, HTMLCanvasElement>())
   const clockInput = useRef<HTMLInputElement>(null)
   const [camera] = useState(() => new Camera())
-  const [recorder] = useState(() => new Recorder())
+  const [recorder] = useState(() => (ios ? new TapeRecorder() : new Recorder()))
   const [film] = useState(() => document.createElement('canvas')) // what a video records
   const working = useRef(false)
   const cancelTimer = useRef(false)
-  const clip = useRef<{ stamp: OffscreenCanvas | null; thumb: Blob | null } | null>(null)
+  const clip = useRef<{ stamp: Sheet | null; thumb: Blob | null } | null>(null)
 
   const recipe = recipeOf(settings.camera), ratio = settings.wide ? 16 / 9 : 4 / 3
   const cameraTime = () => Date.now() + settings.clock
@@ -72,7 +76,7 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
       }, 120) // let the first picture arrive behind it
     } catch (e) {
       const blocked = (e as Error).name === 'NotAllowedError'
-      setProblem(blocked ? 'HalCam needs your camera. Allow it, or turn it on in Settings > Apps > HalCam.' : 'The camera did not open. Close other camera apps and try again.')
+      setProblem(blocked ? 'HalCam needs your camera. Allow it, or turn it on in Settings > ' + (ios ? 'HalCam.' : 'Apps > HalCam.') : 'The camera did not open. Close other camera apps and try again.')
     }
   }, [camera])
 
@@ -130,7 +134,7 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
         if (!screen || panel) return
         const r = tuned(recipeOf(settings.camera), settings.quality)
         engine.load(video)
-        if (mode === 'photo') return engine.draw(screen, r, w, h, { mirror, maxWidth: 960, ratio, zoom: camera.cropZoom })
+        if (mode === 'photo') return engine.draw(screen, r, w, h, { mirror, maxWidth: Math.min(960, screen.canvas.width * 0.75), ratio, zoom: camera.cropZoom })
         // Video: draw once for the recording, then copy it to the screen, flipped for selfies.
         const W = settings.quality > 3 ? 1440 : 960, H = Math.round(W / ratio / 2) * 2
         if ((film.width !== W || film.height !== H) && !clip.current) { film.width = W; film.height = H }
@@ -194,7 +198,8 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
       frame.close()
       await putShot({ id: newId(), at: Date.now(), kind: 'photo', uri, look, thumb: await thumbnail(small) }, { original, photo })
       small.close()
-      setNote('')
+      if (uri) setNote('')
+      else say('NOT IN PHOTOS. ALLOW IT IN SETTINGS', 4000)
       // Show the result for a moment, like a digicam does. The next shot can interrupt it.
       const url = URL.createObjectURL(photo)
       setReview(url)
@@ -249,7 +254,7 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
     { name: 'PICTURE SHAPE', value: settings.wide ? '16:9' : '4:3', act: () => set({ wide: !settings.wide }) },
     { name: 'TIMER', value: settings.timer ? `${settings.timer} SEC` : 'OFF', act: () => changeTimer() },
     { name: 'DATE STAMP', value: settings.printDate ? 'ON' : 'OFF', act: () => set({ printDate: !settings.printDate }) },
-    { name: 'CLOCK', value: stampText(cameraTime()), act: () => clockInput.current?.showPicker() },
+    { name: 'CLOCK', value: stampText(cameraTime()), act: () => openPicker(clockInput.current) },
     { name: 'SOUND', value: settings.sound ? 'ON' : 'OFF', act: () => set({ sound: !settings.sound }) },
     { name: 'VIBRATION', value: settings.haptics ? 'ON' : 'OFF', act: () => set({ haptics: !settings.haptics }) },
     ...(lensNames.length > 1 && facing === 'environment'
@@ -292,9 +297,9 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
     { label: 'FILM', icon: 'looks', on: panel === 'looks', off: still, act: toggle('looks') },
   ]
 
-  const lcd = (
+  const screen = (
     <>
-      <canvas ref={view} width={1280} height={Math.round(1280 / ratio)} aria-label={`Viewfinder, ${recipe.name}`} />
+      <canvas ref={view} width={lcd} height={Math.round(lcd / ratio)} aria-label={`Viewfinder, ${recipe.name}`} />
       {!panel && settings.grid > 0 && (
         <div className="guides" style={{ aspectRatio: ratio }}>
           {GRIDS[settings.grid].lines.map(at => <Fragment key={at}><i className="across" style={{ left: `${at}%` }} /><i className="down" style={{ top: `${at}%` }} /></Fragment>)}
@@ -346,7 +351,7 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
   )
 
   return (
-    <Body mode={mode} roller={<Roller value={zoom} max={maxZoom} off={!ready || busy || !!panel} onTick={() => { if (settings.sound && !live) notchSound() }} onChange={z => { setZoom(z); void camera.zoom(z) }} />} onMode={m => { setPanel(null); onMode(m) }} locked={still} lcd={lcd} keys={keys} corners={corners} pad={pad}
+    <Body mode={mode} roller={<Roller value={zoom} max={maxZoom} off={!ready || busy || !!panel} onTick={() => { if (settings.sound && !live) notchSound() }} onChange={z => { setZoom(z); void camera.zoom(z) }} />} onMode={m => { setPanel(null); onMode(m) }} locked={still} lcd={screen} keys={keys} corners={corners} pad={pad}
       shutter={{
         label: live ? 'Stop recording' : count ? 'Cancel timer' : mode === 'photo' ? 'Take photo' : 'Start recording',
         act: press, off: busy || !ready, look: live ? 'recording' : mode,
@@ -354,14 +359,8 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
   )
 }
 
-type BatteryLike = EventTarget & { level: number }
 function useBattery() {
   const [level, setLevel] = useState<number | null>(null)
-  useEffect(() => {
-    let b: BatteryLike | undefined
-    const read = () => b && setLevel(b.level)
-    void (navigator as { getBattery?: () => Promise<BatteryLike> }).getBattery?.().then(x => { b = x; read(); b.addEventListener('levelchange', read) })
-    return () => b?.removeEventListener('levelchange', read)
-  }, [])
+  useEffect(() => onBattery(setLevel), [])
   return level
 }

@@ -1,4 +1,6 @@
-import { backLenses, type Lens } from '../native'
+import { canvas } from '../engine/canvas'
+import { ios } from '../ios'
+import { backLenses, phoneLight, type Lens } from '../native'
 
 export type Facing = 'environment' | 'user'
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -17,7 +19,8 @@ export class Camera {
   /** Shown on the screen until pictures arrive. */
   get waiting() { return 'STARTING' }
   get live() { return this.track?.readyState === 'live' && this.video.readyState >= 2 }
-  get hasLight() { return !!(this.track?.getCapabilities() as { torch?: boolean } | undefined)?.torch }
+  private get webLight() { return !!(this.track?.getCapabilities() as { torch?: boolean } | undefined)?.torch }
+  get hasLight() { return this.webLight || (phoneLight.there && this.facing === 'environment') }
 
   /** Calls queue up, so quick taps can't open two streams at once. */
   open(facing = this.facing, lens = this.lens) {
@@ -66,7 +69,8 @@ export class Camera {
   }
 
   async light(on: boolean) {
-    if (this.hasLight) await this.track!.applyConstraints({ advanced: [{ torch: on } as MediaTrackConstraintSet] }).catch(() => {})
+    if (!this.webLight && phoneLight.there) return void (await phoneLight.set(on))
+    if (this.webLight) await this.track!.applyConstraints({ advanced: [{ torch: on } as MediaTrackConstraintSet] }).catch(() => {})
   }
 
   /** Runs `grab` with the light on, once the exposure has settled. */
@@ -101,6 +105,13 @@ export class Camera {
   /** Freeze the current frame, zoomed as shown. */
   freeze() {
     const { videoWidth: w, videoHeight: h } = this.video, cw = Math.round(w / this.cropZoom), ch = Math.round(h / this.cropZoom)
-    return createImageBitmap(this.video, Math.round((w - cw) / 2), Math.round((h - ch) / 2), cw, ch)
+    const x = Math.round((w - cw) / 2), y = Math.round((h - ch) / 2)
+    if (!ios) return createImageBitmap(this.video, x, y, cw, ch)
+    // drawn first, because old iPhones can't be trusted to cut a picture straight out of a video
+    const c = canvas(cw, ch)
+    c.drawImage(this.video, x, y, cw, ch, 0, 0, cw, ch)
+    const still = createImageBitmap(c.canvas)
+    void still.finally(() => { c.canvas.width = 0 }).catch(() => {})
+    return still
   }
 }

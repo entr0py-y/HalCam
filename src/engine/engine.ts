@@ -1,3 +1,5 @@
+import { ios } from '../ios'
+import type { Pen, Sheet } from './canvas'
 import type { Recipe } from './recipes'
 
 const VERT = `#version 300 es
@@ -54,10 +56,9 @@ export type Source = HTMLVideoElement | HTMLImageElement | ImageBitmap | HTMLCan
 type Program = { p: WebGLProgram; u: (name: string) => WebGLUniformLocation | null }
 type Target = { fbo: WebGLFramebuffer; tex: WebGLTexture }
 
-export type Drawable = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
 const MAX = 1920
 
-export type DrawOptions = { /** Crop into the middle */ zoom?: number; /** Long side over short side. 4/3 unless told otherwise */ ratio?: number; mirror?: boolean; /** 0 to 1 */ strength?: number; /** Limits the short side, for previews */ maxWidth?: number; /** From stampLayer() */ stamp?: OffscreenCanvas | null }
+export type DrawOptions = { /** Crop into the middle */ zoom?: number; /** Long side over short side. 4/3 unless told otherwise */ ratio?: number; mirror?: boolean; /** 0 to 1 */ strength?: number; /** Limits the short side, for previews */ maxWidth?: number; /** From stampLayer() */ stamp?: Sheet | null }
 
 /** Renders any source through a recipe into a 2D canvas, cropped to `ratio`, or its inverse if the source is tall. */
 export class Engine {
@@ -100,7 +101,7 @@ export class Engine {
   }
 
   /** Draw the loaded frame. */
-  draw(out: Drawable, r: Recipe, srcW: number, srcH: number, { mirror = false, strength = 1, maxWidth = MAX, stamp = null, ratio = 4 / 3, zoom = 1 }: DrawOptions = {}) {
+  draw(out: Pen, r: Recipe, srcW: number, srcH: number, { mirror = false, strength = 1, maxWidth = MAX, stamp = null, ratio = 4 / 3, zoom = 1 }: DrawOptions = {}) {
     const { gl } = this, long = Math.round((Math.min(maxWidth, r.width) * 4) / 3), short = Math.round(long / ratio), wide = srcW > srcH
     const w = wide ? long : short, h = wide ? short : long, bw = wide ? 160 : 120, bh = wide ? 120 : 160
     const ar = srcW / srcH, want = wide ? ratio : 1 / ratio
@@ -129,17 +130,19 @@ export class Engine {
         gl.uniform2f(u('dir'), x, y); gl.uniform1f(u('sigma'), r.bloom.radius * 120); this.tri()
       }
     }
+    // Safari copies the whole canvas out to draw from it, so there keep it no bigger than the picture.
+    if (ios && (this.canvas.width !== w || this.canvas.height !== h)) Object.assign(this.canvas, { width: w, height: h })
     const e = this.use(this.finish, null, w, h, mid)
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, (wide ? this.wideBloom : this.tallBloom)[0].tex); gl.activeTexture(gl.TEXTURE0)
     gl.uniform1i(e('b'), 1)
     gl.uniform2f(e('size'), w, h)
     gl.uniform1f(e('sharp'), (r.sharpen ?? 0) * strength); gl.uniform1f(e('bloom'), (r.bloom?.amount ?? 0) * strength); gl.uniform1f(e('scan'), (r.scanlines ?? 0) * strength)
     this.tri()
-    out.drawImage(this.canvas, 0, MAX - h, w, h, 0, 0, out.canvas.width, out.canvas.height)
+    out.drawImage(this.canvas, 0, this.canvas.height - h, w, h, 0, 0, out.canvas.width, out.canvas.height)
   }
 
-  private stamp?: { tex: WebGLTexture; from: OffscreenCanvas }
-  private loadStamp(from: OffscreenCanvas) {
+  private stamp?: { tex: WebGLTexture; from: Sheet }
+  private loadStamp(from: Sheet) {
     const { gl } = this
     gl.activeTexture(gl.TEXTURE2)
     if (this.stamp?.from !== from) {

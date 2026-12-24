@@ -2,8 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { develop, thumbnail, toOriginal, type Look } from '../engine/develop'
 import { qualityOf, QUALITY, RECIPES } from '../engine/recipes'
 import { feel } from '../haptics'
+import { ios } from '../ios'
 import { catchBack, playable, removeFromGallery, saveToGallery, share } from '../native'
-import { clockText, fromInput, stampText, toInput } from '../settings'
+import { clockText, fromInput, openPicker, stampText, toInput } from '../settings'
 import { Body, type Key, type Mode, type Pad } from '../ui/Body'
 import { Icon } from '../ui/icons'
 import { dropShot, listShots, newId, putShot, readFile, type Photo, type Shot } from './store'
@@ -103,7 +104,7 @@ export function Roll({ onMode }: { onMode: (m: Mode) => void }) {
     setBusy(true)
     try {
       if (shot.kind === 'video') await share(shot.uri, shot.uri.includes('webm') ? 'video/webm' : 'video/mp4')
-      else await share(shot.uri, 'image/jpeg').catch(async () => {
+      else await share(shot.uri, 'image/jpeg', () => readFile(shot.id, 'photo')).catch(async () => {
         // Not in the gallery yet, or deleted there. Put it back, then share.
         const b = await readFile(shot.id, 'photo')
         if (b) await share((await store(shot, shot.look, b)).uri, 'image/jpeg')
@@ -244,7 +245,7 @@ export function Roll({ onMode }: { onMode: (m: Mode) => void }) {
           </div>
         </div>
       )}
-      <input ref={picker} type="file" accept="image/*" multiple hidden onChange={e => void bring(e.target.files)} />
+      <input ref={picker} type="file" accept={ios ? 'image/jpeg,image/png' : 'image/*'} multiple hidden onChange={e => void bring(e.target.files)} />
     </>
   )
 
@@ -265,7 +266,7 @@ function Editor({ look, change, date }: { look: Look; change: (p: Partial<Look>)
       </div>
       <label className="slide"><span>STRENGTH</span><output>{Math.round(look.strength * 100)}</output><input type="range" min={0} max={100} value={Math.round(look.strength * 100)} onChange={e => change({ strength: +e.target.value / 100 })} /></label>
       <label className="slide"><span>QUALITY</span><output>{qualityOf(look.quality).name}</output><input type="range" min={1} max={QUALITY.length} value={look.quality} onChange={e => change({ quality: +e.target.value })} /></label>
-      {look.date !== null && <button className="pill lcdtext" aria-label="Change the date" onClick={() => day.current?.showPicker()}>{stampText(date)}</button>}
+      {look.date !== null && <button className="pill lcdtext" aria-label="Change the date" onClick={() => openPicker(day.current)}>{stampText(date)}</button>}
       <input ref={day} className="ghost" type="date" tabIndex={-1} aria-label="Date on the photo" value={toInput(date)} onChange={e => e.target.value && change({ date: fromInput(e.target.value, date) })} />
     </div>
   )

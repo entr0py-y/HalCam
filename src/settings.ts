@@ -27,6 +27,9 @@ export const GRIDS = [
   { name: 'CROSS', lines: [50] },
 ] as const
 
+/** Opens the phone's own date picker. iPhones before iOS 16 open it when the field gets the focus. */
+export const openPicker = (i: HTMLInputElement | null) => { if (i && 'showPicker' in i) i.showPicker(); else (i as HTMLInputElement | null)?.focus() }
+
 /** For <input type="date">, in local time. */
 export const toInput = (t: number) => { const d = new Date(t); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}` }
 /** The picked day, keeping the time of day from `from`. */

@@ -4,7 +4,7 @@ let ctx: AudioContext | undefined
 
 function tone(freq: number, at: number, len: number) {
   ctx ??= new AudioContext()
-  if (ctx.state === 'suspended') void ctx.resume()
+  if (ctx.state !== 'running') void ctx.resume()
   const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + at
   o.type = 'square'; o.frequency.value = freq
   g.gain.setValueAtTime(0.06, t); g.gain.exponentialRampToValueAtTime(0.0005, t + len)
@@ -23,7 +23,7 @@ export function irisSound() {
   // Browsers hold sound back until the first tap, and it would then play late.
   if (!native && !navigator.userActivation?.hasBeenActive) return
   ctx ??= new AudioContext()
-  if (ctx.state === 'suspended') void ctx.resume()
+  if (ctx.state !== 'running') void ctx.resume()
   const t = ctx.currentTime + 0.02, len = 0.62, rate = ctx.sampleRate
   const noise = ctx.createBuffer(1, rate * 0.8, rate), d = noise.getChannelData(0)
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1

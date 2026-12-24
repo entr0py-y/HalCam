@@ -1,8 +1,8 @@
+import { ios } from '../ios'
+import { canvas, type Pen, type Sheet } from './canvas'
 import { toJpeg } from './encode'
 import { getEngine, type Source } from './engine'
 import { qualityOf, recipeOf, tuned } from './recipes'
-
-const canvas = (w: number, h: number) => new OffscreenCanvas(w, h).getContext('2d')!
 
 /** Clockwise turn needed so the photo is upright. */
 export type Turn = 0 | 90 | -90
@@ -26,7 +26,7 @@ export async function develop(src: Source, w: number, h: number, look: Look) {
   return toJpeg(out.canvas, 0.92)
 }
 
-function turned(c: OffscreenCanvasRenderingContext2D, turn: number, paint: () => void) {
+function turned(c: Pen, turn: number, paint: () => void) {
   c.save()
   c.translate(c.canvas.width / 2, c.canvas.height / 2)
   c.rotate((turn * Math.PI) / 180)
@@ -44,7 +44,7 @@ export async function toOriginal(src: ImageBitmap): Promise<Blob> {
 }
 
 /** Small square picture for the roll. */
-export async function thumbnail(src: ImageBitmap | OffscreenCanvas, turn: Turn = 0) {
+export async function thumbnail(src: ImageBitmap | Sheet, turn: Turn = 0) {
   const c = canvas(240, 240), s = 240 / Math.min(src.width, src.height)
   turned(c, turn, () => c.drawImage(src, (-src.width * s) / 2, (-src.height * s) / 2, src.width * s, src.height * s))
   return toJpeg(c.canvas, 0.75)
@@ -60,7 +60,7 @@ export function stampLayer(wide: boolean, ratio: number, turn: Turn, date: Date,
 
 const SEGMENTS: Record<string, string> = { 0: 'abcdef', 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 5: 'afgcd', 6: 'afgedc', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg' }
 
-function stamp(c: OffscreenCanvasRenderingContext2D, d: Date, sensorWidth: number) {
+function stamp(c: Pen, d: Date, sensorWidth: number) {
   const day = (n: number) => String(n).padStart(2, ' ') // date backs left the zero off
   const text = `'${String(d.getFullYear() % 100).padStart(2, '0')} ${day(d.getMonth() + 1)} ${day(d.getDate())}`
   // Small, but never fewer than about 11 sensor pixels tall, or a VGA phone could not show it.
@@ -86,9 +86,18 @@ function stamp(c: OffscreenCanvasRenderingContext2D, d: Date, sensorWidth: numbe
   })
   c.save()
   // light spreading in the film: a faint red halo, then a soft-edged core that is not evenly bright
-  c.filter = `blur(${h * 0.16}px)`; c.fillStyle = 'rgba(224, 58, 12, .5)'; c.fill(path)
   const core = c.createLinearGradient(0, y, c.canvas.width * 0.04, y + h)
   core.addColorStop(0, '#fb7c1e'); core.addColorStop(0.5, '#ff8d2c'); core.addColorStop(1, '#f26a16')
-  c.filter = `blur(${h * 0.028}px)`; c.fillStyle = core; c.fill(path)
+  if (ios) {
+    // Safari can't blur what it draws, only shadows. So draw off the edge and keep just the shadow.
+    const glow = (blur: number, colour: string) => { c.shadowBlur = blur * 2; c.shadowColor = colour; c.shadowOffsetX = 4000; c.save(); c.translate(-4000, 0); c.fill(path); c.restore() }
+    glow(h * 0.028, '#ff8d2c')
+    c.shadowColor = 'transparent'; c.globalCompositeOperation = 'source-atop'; c.fillStyle = core; c.fillRect(0, 0, c.canvas.width, c.canvas.height)
+    c.globalCompositeOperation = 'destination-over'; c.fillStyle = '#000'
+    glow(h * 0.16, 'rgba(224, 58, 12, .5)')
+  } else {
+    c.filter = `blur(${h * 0.16}px)`; c.fillStyle = 'rgba(224, 58, 12, .5)'; c.fill(path)
+    c.filter = `blur(${h * 0.028}px)`; c.fillStyle = core; c.fill(path)
+  }
   c.restore()
 }

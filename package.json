@@ -10,7 +10,8 @@
     "site:build": "vite build -c site/vite.config.ts",
     "site:deploy": "npm run site:build && cd site/dist && vercel link --yes --project halcyon && vercel deploy --prod --yes",
     "apk": "npm run build && cap sync android && cd android && ./gradlew assembleDebug",
-    "phone": "npm run build && cap sync android && cd android && ./gradlew installDebug"
+    "phone": "npm run build && cap sync android && cd android && ./gradlew installDebug",
+    "ios:web": "tsc && vite build --mode ios"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.1",

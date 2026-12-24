@@ -1,0 +1,28 @@
+# Builds the iPhone app on GitHub's Macs, so nobody needs Xcode. Download HalCam.ipa from the finished run.
+# It is unsigned: Sideloadly or AltStore signs it with your own Apple ID as it installs.
+name: iPhone app
+on:
+  workflow_dispatch:
+  push:
+    paths: ['ios/**', 'src/**', 'index.html', 'vite.config.ts', 'package-lock.json', '.github/workflows/iphone.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run ios:web
+      - run: xcodebuild -project ios/HalCam.xcodeproj -target HalCam -configuration Release -sdk iphoneos SYMROOT="$PWD/ios/build" CODE_SIGNING_ALLOWED=NO build
+      - run: |
+          mkdir Payload
+          cp -R ios/build/Release-iphoneos/HalCam.app Payload/
+          test -f Payload/HalCam.app/web/index.html
+          test "$(plutil -extract MinimumOSVersion raw Payload/HalCam.app/Info.plist)" = 15.0
+          zip -qry HalCam.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with: { name: HalCam-iPhone, path: HalCam.ipa }

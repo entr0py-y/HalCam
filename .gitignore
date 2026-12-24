@@ -6,3 +6,7 @@ phone-test/results.jsonl
 site/dist
 site/public
 .vercel
+ios/web
+ios/build
+*.ipa
+xcuserdata

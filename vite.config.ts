@@ -1,4 +1,8 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
-export default defineConfig({ plugins: [react()] })
+// `--mode ios` writes the pages for the iPhone app, in code that iOS 15 understands.
+export default defineConfig(({ mode }) => ({
+  plugins: [react()],
+  build: mode === 'ios' ? { outDir: 'ios/web', emptyOutDir: true, target: 'safari15', cssTarget: 'safari15' } : {},
+}))

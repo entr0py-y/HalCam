@@ -2,7 +2,7 @@
 
 **[Play with it and download it at halcam.sylk.monster](https://halcam.sylk.monster)**
 
-An Android camera app that turns your phone into a 2000s digicam. Pick a film, press the shutter, and the photo comes out finished.
+A camera app for Android and iPhone that turns your phone into a 2000s digicam. Pick a film, press the shutter, and the photo comes out finished.
 
 - Eight looks: SILVER, VGA, POCKET, TAPE, SUNBURN, LILAC, BLEACH and NOIR, live in the viewfinder
 - Photos and video with sound, five quality levels, 16:9 or 4:3
@@ -25,5 +25,11 @@ npm run dev     # then open /lab.html to tune the looks
 ```
 
 `android/gradle.properties` points at Android Studio's Java on macOS. Change `org.gradle.java.home` on other systems.
+
+## iPhone
+
+Works on iOS 15 and newer, so an iPhone SE from 2016 is fine. GitHub builds it: open the newest [iPhone app run](https://github.com/entr0py-y/HalCam/actions/workflows/iphone.yml), download `HalCam-iPhone`, and install the `HalCam.ipa` inside with [Sideloadly](https://sideloadly.io) and your own Apple ID. With a free Apple ID it has to be installed again every 7 days. Photos and settings stay.
+
+With Xcode, run `npm run ios:web`, then open `ios/HalCam.xcodeproj`.
 
 React, TypeScript and WebGL2 inside Capacitor, with a small Java plugin. See [PLAN.md](PLAN.md) for how it fits together.
