@@ -10,6 +10,21 @@ const stage = $('stage'), camera = $<HTMLIFrameElement>('camera'), prints = $('p
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 const tell = (m: object) => camera.contentWindow?.postMessage(m, location.origin)
 
+// An iPhone can't do anything with the Android file, so show it the way in instead.
+if (/iPhone|iPod/.test(navigator.userAgent)) {
+  const grab = $<HTMLAnchorElement>('grab')
+  grab.removeAttribute('download'); grab.href = '#iphone'
+  $('fits').textContent = 'Free, iOS\u00a015 and up. Even your crusty old one.'
+  const file = $<HTMLAnchorElement>('ipa')
+  if (navigator.share) {
+    file.textContent = 'Send this to my laptop'
+    file.onclick = e => {
+      e.preventDefault()
+      navigator.share({ title: 'HalCam', url: 'https://halcam.sylk.monster/#iphone' }).catch(err => { if (err.name !== 'AbortError') location.href = file.href })
+    }
+  }
+}
+
 stickers(calm.matches)
 const { swing } = motion(calm.matches, stage)
 
