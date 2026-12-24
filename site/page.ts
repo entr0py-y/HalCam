@@ -75,3 +75,6 @@ addEventListener('popstate', () => { if (stage.classList.contains('open')) put(f
 addEventListener('keydown', e => { if (e.key === 'Escape' && stage.classList.contains('open')) history.back() })
 
 swing(40)
+
+// My portfolio opens this page inside its own circle and waits for this before showing it. It says nothing about the visitor.
+if (parent !== window) requestAnimationFrame(() => parent.postMessage('site-ready', '*'))
