@@ -24,7 +24,7 @@ const SPOTS: Spot[] = [
   { art: 'tape', in: '.hero', x: .55, y: '-226px', size: 112, turn: -9, wide: true },
   { art: 'bubble', in: '.hero', x: .715, y: '-176px', size: 96, turn: 8, wide: true },
   { art: 'cam', in: '.films', x: .86, y: '70px', size: 108, turn: 10 },
-  { art: 'cherry', in: '.films', x: .735, y: '104px', size: 78, turn: -10, wide: true },
+  { art: 'cherry', in: '.films', x: .765, y: '104px', size: 78, turn: -10, wide: true },
   { art: 'flower', in: '.films', x: .485, y: '-84px', size: 76, turn: 14, wide: true },
   { art: 'battery', in: '.parts', x: .83, y: '78px', size: 104, turn: -8, wide: true },
   { art: 'cd', in: '.parts', x: .71, y: '64px', size: 92, turn: 16, wide: true },

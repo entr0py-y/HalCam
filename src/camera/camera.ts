@@ -14,6 +14,8 @@ export class Camera {
   private job: Promise<unknown> = Promise.resolve()
 
   get track() { return this.stream?.getVideoTracks()[0] }
+  /** Shown on the screen until pictures arrive. */
+  get waiting() { return 'STARTING' }
   get live() { return this.track?.readyState === 'live' && this.video.readyState >= 2 }
   get hasLight() { return !!(this.track?.getCapabilities() as { torch?: boolean } | undefined)?.torch }
 

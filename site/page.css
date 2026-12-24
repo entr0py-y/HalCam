@@ -3,7 +3,7 @@
   --out: cubic-bezier(.2, .8, .2, 1); --gut: clamp(16px, 4vw, 56px); --wide: 1180px;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent }
-html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; scrollbar-color: var(--hot) var(--pink); background: var(--pink) }
+html { overflow-x: clip; scroll-behavior: smooth; -webkit-text-size-adjust: 100%; scrollbar-color: var(--hot) var(--pink); background: var(--pink) }
 body { margin: 0; color: var(--ink); background: var(--blush); font: 500 1.0625rem/1.55 'M PLUS Rounded 1c', ui-rounded, system-ui, sans-serif; overflow-x: hidden }
 ::selection { background: var(--ink); color: var(--pink) }
 h1, h2, h3 { margin: 0; font-weight: 800; text-wrap: balance }
@@ -18,17 +18,20 @@ section, header, footer { padding-inline: max(var(--gut), calc((100% - var(--wid
 section[id] { scroll-margin-top: 0 }
 
 /* four real-feeling materials, each laid over the last with a scalloped edge */
-header, .hero, footer { background: var(--pink) url('/cloth/felt.webp') 0 0 / 512px }
-.films { background: var(--blush) url('/cloth/paper.webp') 0 0 / 384px }
-.parts { background: var(--sky) url('/cloth/cotton.webp') 0 0 / 384px }
-.install { background: var(--lemon) url('/cloth/note.webp') 0 0 / 384px }
-header { position: relative; z-index: 1 } .hero { background-position: 0 -72px }
-.films, .parts, .install, footer { --r: 16px; position: relative }
-.films::before, .parts::before, .install::before, footer::before { content: ''; position: absolute; left: 0; right: 0; bottom: calc(100% - 1px); height: var(--r); background: inherit; background-position: 0 100%; pointer-events: none;
+header { position: relative; z-index: 9 }
+.hero, .films, .parts, .install, footer { --r: 16px; position: relative; overflow-x: clip; overflow-y: visible }
+.hero { z-index: 1; --cloth: url('/cloth/felt.webp'); --tile: 512px } .films { z-index: 2; --cloth: url('/cloth/paper.webp') } .parts { z-index: 3; --cloth: url('/cloth/cotton.webp') } .install { z-index: 4; --cloth: url('/cloth/note.webp') } footer { z-index: 5; --cloth: url('/cloth/felt.webp'); --tile: 512px }
+.hero:has(.open) { z-index: 30; transform: none !important }
+.cloth { position: absolute; z-index: -1; inset: 0; pointer-events: none }
+.hero .cloth { top: -72px }
+.spread { position: absolute; inset: 0; overflow: hidden }
+.weave { position: absolute; inset: 0; background: var(--cloth) 0 0 / var(--tile, 384px) }
+.edge { position: absolute; left: 0; right: 0; bottom: calc(100% - 1px); height: var(--r); background: var(--cloth) 0 100% / var(--tile, 384px);
   -webkit-mask: radial-gradient(circle at 50% 100%, #000 calc(var(--r) - .5px), #0000 var(--r)) 0 100% / 32px var(--r) repeat-x; mask: radial-gradient(circle at 50% 100%, #000 calc(var(--r) - .5px), #0000 var(--r)) 0 100% / 32px var(--r) repeat-x }
-/* the shadow the top layer drops on the one under it */
-.hero::after, .films::after, .parts::after, .install::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 40px; background: linear-gradient(#0000, #3b0b2430); pointer-events: none }
-.hero { position: relative } .hero, .films, .parts, .install, footer { overflow-x: clip }
+/* the shadow a cloth drops on the one under it */
+.films .cloth::before, .parts .cloth::before, .install .cloth::before, footer .cloth::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 58px; background: linear-gradient(#0000, #3b0b2414 40%, #3b0b244d) }
+.word { display: inline-block; will-change: transform }
+.heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
 .roll { position: absolute; left: 0; top: 0; width: 40px; height: 40px; margin: -20px 0 0 -20px; overflow: visible; filter: drop-shadow(0 3px 3px #3b0b2450); pointer-events: none; z-index: 2 }
 .skip { position: absolute; left: 12px; top: -60px; z-index: 9; padding: 10px 18px; border-radius: 24px; background: var(--ink); color: #fff } .skip:focus { top: 12px }
 
@@ -41,7 +44,7 @@ nav a { min-height: 44px; display: grid; place-items: center; padding: 0 10px; t
 .button { display: inline-grid; place-items: center; min-height: 60px; padding: 0 32px; border-radius: 30px; background: var(--ink); color: #fff; font-weight: 800; font-size: 1.1875rem; text-decoration: none; box-shadow: 0 6px 16px -4px #3b0b2466, inset 0 1px 0 #ffffff40; transition: transform .16s var(--out), background-color .16s }
 .button:hover { background: var(--hot); color: #fff } .button:active { transform: scale(.97) }
 
-.hero { padding-block: 12px 56px }
+.hero { padding-block: 12px 84px }
 .pitch { display: flex; justify-content: space-between; align-items: end; gap: 24px 48px; margin-bottom: 32px }
 .get { flex: none; display: grid; gap: 10px; justify-items: end; text-align: right }
 .get p { font-size: 1rem }
@@ -52,7 +55,7 @@ nav a { min-height: 44px; display: grid; place-items: center; padding: 0 10px; t
 .sticker svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 1px 1px #3b0b2459); transition: transform .2s var(--out), filter .2s var(--out); font-family: 'M PLUS Rounded 1c', sans-serif }
 .sticker.up { cursor: grabbing; z-index: 8 } .sticker.up svg { transform: scale(1.12) rotate(-6deg); filter: drop-shadow(0 14px 10px #3b0b2459) }
 @media (hover: hover) and (pointer: fine) { .sticker:not(.up):hover svg { transform: perspective(300px) rotateX(16deg) rotateY(-12deg) scale(1.05); filter: drop-shadow(0 5px 4px #3b0b2466) } }
-@media (max-width: 1000px) { .sticker { --size: 68px !important } .sticker.wide { display: none } }
+@media (max-width: 1000px) { .sticker { --size: 68px !important } .sticker.wide { display: none } .films .sticker { --size: 56px !important; top: 2px !important } }
 
 /* the phone, holding the real app */
 .stage { position: relative }
@@ -72,13 +75,14 @@ iframe { display: block; width: 100%; height: 100%; border: 0; border-radius: cl
 #prints img { display: block; width: 100%; height: auto }
 .aim { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; font-size: 1rem }
 .aim button { font: inherit; font-weight: 800; color: inherit; min-height: 44px; padding: 0 20px; border: 2px solid var(--ink); border-radius: 22px; background: none; cursor: pointer; transition: background-color .16s, color .16s, transform .16s var(--out) }
-.aim button:hover { background: var(--ink); color: var(--pink) } .aim button:active { transform: scale(.97) }
+.aim .main { background: var(--ink); color: #fff } .aim .main:hover { background: var(--hot); border-color: var(--hot); color: #fff }
+.aim button:not(.main):hover { background: var(--ink); color: var(--pink) } .aim button:active { transform: scale(.97) }
 
 .films { padding-block: clamp(64px, 9vw, 112px) }
 .lead { max-width: 58ch; margin-top: 14px; color: var(--soft); text-wrap: pretty }
 .films ul { display: grid; grid-template-columns: repeat(4, 1fr); gap: 44px 26px; margin-top: 52px }
 /* prints stuck in a scrapbook */
-.films li { position: relative; padding: 10px 10px 16px; background: #fffdfb; box-shadow: 0 1px 2px #3b0b2433, 0 12px 20px -12px #3b0b2480 }
+.films li { position: relative; padding: 10px 10px 16px; background: #fffdfb; box-shadow: 0 1px 2px #3b0b2433, 0 calc(12px + 46px * var(--up, 0)) calc(20px + 34px * var(--up, 0)) -12px #3b0b2480 }
 .films li::before { content: ''; position: absolute; z-index: 1; left: 50%; top: -13px; width: 84px; height: 26px; margin-left: -42px; rotate: var(--t, -3deg); opacity: .86;
   background: repeating-linear-gradient(115deg, #ffffff70 0 5px, #fff0 5px 12px) var(--tape, #ff9cc4); box-shadow: 0 1px 2px #3b0b2430;
   clip-path: polygon(0 0, 100% 0, calc(100% - 3px) 20%, 100% 40%, calc(100% - 3px) 60%, 100% 80%, calc(100% - 2px) 100%, 0 100%, 3px 80%, 0 60%, 3px 40%, 0 20%) }

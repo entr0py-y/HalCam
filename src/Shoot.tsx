@@ -15,6 +15,8 @@ import { Icon } from './ui/icons'
 import { Roller } from './ui/Roller'
 import { Iris } from './ui/Iris'
 
+/** The selfie camera sees the room the other way round, so an upright phone needs the opposite quarter turn. */
+const photoTurn = (facing: Facing): Look['turn'] => { const t = heldTurn(); return facing === 'user' && t ? (t === 90 ? -90 : 90) : t }
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms))
 
 export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'; onMode: (m: Mode) => void; settings: Settings; set: (p: Partial<Settings>) => void }) {
@@ -176,7 +178,7 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
     try {
       if (!(await countdown())) return
       setBusy(true)
-      const turn = heldTurn()
+      const turn = photoTurn(camera.facing)
       let frame: ImageBitmap
       if (flash && camera.facing === 'environment' && camera.hasLight) frame = await camera.withLight(() => camera.freeze())
       else if (flash && camera.facing === 'user') {
@@ -212,7 +214,7 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
       await wait(120) // let both finish before the microphone opens
       if (settings.flash) await camera.light(true)
       setNote('STARTING')
-      const turn = heldTurn()
+      const turn = photoTurn(camera.facing)
       const stamp = settings.printDate ? stampLayer(true, ratio, turn, new Date(cameraTime()), Math.min(film.width * 0.75, tuned(recipe, settings.quality).width)) : null
       const still = await createImageBitmap(film), thumb = await thumbnail(still, turn)
       still.close()
@@ -314,7 +316,7 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
           {count > 0 && <strong>{count}</strong>}
           <div>
             {note || !ready
-              ? <span role="status">{note || 'STARTING'}</span>
+              ? <span role="status">{note || camera.waiting}</span>
               : !review && <button className="name" disabled={still} onClick={openLooks}>{recipe.name}</button>}
             {settings.printDate && !review && <span className="date">{stampText(cameraTime())}</span>}
           </div>
