@@ -7,7 +7,7 @@ html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; scrollbar-color:
 body { margin: 0; color: var(--ink); background: var(--blush); font: 500 1.0625rem/1.55 'M PLUS Rounded 1c', ui-rounded, system-ui, sans-serif; overflow-x: hidden }
 ::selection { background: var(--ink); color: var(--pink) }
 h1, h2, h3 { margin: 0; font-weight: 800; text-wrap: balance }
-h1 { font-size: clamp(2.500rem, 5.400vw, 4.500rem); line-height: 1.04; letter-spacing: -.035em }
+h1 { font-size: clamp(2.500rem, 4.500vw, 3.900rem); line-height: 1.04; letter-spacing: -.035em }
 h2 { font-size: clamp(1.750rem, 3.200vw, 2.600rem); line-height: 1.12; letter-spacing: -.025em; scroll-margin-top: 32px }
 h3 { font-size: 1.1875rem; line-height: 1.3 }
 p { margin: 0 } ul, ol { margin: 0; padding: 0; list-style: none }
@@ -16,9 +16,23 @@ a:hover { color: var(--hot) }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; border-radius: 8px }
 section, header, footer { padding-inline: max(var(--gut), calc((100% - var(--wide)) / 2)) }
 section[id] { scroll-margin-top: 0 }
+
+/* four real-feeling materials, each laid over the last with a scalloped edge */
+header, .hero, footer { background: var(--pink) url('/cloth/felt.webp') 0 0 / 512px }
+.films { background: var(--blush) url('/cloth/paper.webp') 0 0 / 384px }
+.parts { background: var(--sky) url('/cloth/cotton.webp') 0 0 / 384px }
+.install { background: var(--lemon) url('/cloth/note.webp') 0 0 / 384px }
+header { position: relative; z-index: 1 } .hero { background-position: 0 -72px }
+.films, .parts, .install, footer { --r: 16px; position: relative }
+.films::before, .parts::before, .install::before, footer::before { content: ''; position: absolute; left: 0; right: 0; bottom: calc(100% - 1px); height: var(--r); background: inherit; background-position: 0 100%; pointer-events: none;
+  -webkit-mask: radial-gradient(circle at 50% 100%, #000 calc(var(--r) - .5px), #0000 var(--r)) 0 100% / 32px var(--r) repeat-x; mask: radial-gradient(circle at 50% 100%, #000 calc(var(--r) - .5px), #0000 var(--r)) 0 100% / 32px var(--r) repeat-x }
+/* the shadow the top layer drops on the one under it */
+.hero::after, .films::after, .parts::after, .install::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 40px; background: linear-gradient(#0000, #3b0b2430); pointer-events: none }
+.hero { position: relative } .hero, .films, .parts, .install, footer { overflow-x: clip }
+.roll { position: absolute; left: 0; top: 0; width: 40px; height: 40px; margin: -20px 0 0 -20px; overflow: visible; filter: drop-shadow(0 3px 3px #3b0b2450); pointer-events: none; z-index: 2 }
 .skip { position: absolute; left: 12px; top: -60px; z-index: 9; padding: 10px 18px; border-radius: 24px; background: var(--ink); color: #fff } .skip:focus { top: 12px }
 
-header { display: flex; justify-content: space-between; align-items: center; min-height: 72px; background: var(--pink) }
+header { display: flex; justify-content: space-between; align-items: center; min-height: 72px }
 .brand { display: flex; align-items: center; gap: 10px; min-height: 44px; font: 1.1875rem 'Michroma', sans-serif; text-decoration: none }
 .brand svg { width: 24px; height: 24px }
 nav { display: flex; gap: clamp(2px, 1.500vw, 16px) }
@@ -27,15 +41,22 @@ nav a { min-height: 44px; display: grid; place-items: center; padding: 0 10px; t
 .button { display: inline-grid; place-items: center; min-height: 60px; padding: 0 32px; border-radius: 30px; background: var(--ink); color: #fff; font-weight: 800; font-size: 1.1875rem; text-decoration: none; box-shadow: 0 6px 16px -4px #3b0b2466, inset 0 1px 0 #ffffff40; transition: transform .16s var(--out), background-color .16s }
 .button:hover { background: var(--hot); color: #fff } .button:active { transform: scale(.97) }
 
-.hero { background: var(--pink); padding-block: 12px 56px }
+.hero { padding-block: 12px 56px }
 .pitch { display: flex; justify-content: space-between; align-items: end; gap: 24px 48px; margin-bottom: 32px }
-.pitch h1 { max-width: 11ch }
 .get { flex: none; display: grid; gap: 10px; justify-items: end; text-align: right }
 .get p { font-size: 1rem }
 
+/* stickers, stuck on the page until someone peels them off */
+.sticker { position: absolute; z-index: 3; width: var(--size); height: var(--size); margin-left: calc(var(--size) / -2); opacity: 0; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none }
+.sticker.on { opacity: 1 }
+.sticker svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 1px 1px #3b0b2459); transition: transform .2s var(--out), filter .2s var(--out); font-family: 'M PLUS Rounded 1c', sans-serif }
+.sticker.up { cursor: grabbing; z-index: 8 } .sticker.up svg { transform: scale(1.12) rotate(-6deg); filter: drop-shadow(0 14px 10px #3b0b2459) }
+@media (hover: hover) and (pointer: fine) { .sticker:not(.up):hover svg { transform: perspective(300px) rotateX(16deg) rotateY(-12deg) scale(1.05); filter: drop-shadow(0 5px 4px #3b0b2466) } }
+@media (max-width: 1000px) { .sticker { --size: 68px !important } .sticker.wide { display: none } }
+
 /* the phone, holding the real app */
 .stage { position: relative }
-.phone { position: relative; z-index: 1; aspect-ratio: 800 / 363; border-radius: clamp(14px, 3.200vw, 40px); overflow: hidden; background: #17181a; border: clamp(4px, .900vw, 11px) solid #17181a; box-shadow: 0 0 0 2px #5a5d61, 0 34px 50px -22px #7d1f4b8c }
+.phone { transform-origin: 50% 100%; position: relative; z-index: 1; aspect-ratio: 800 / 363; border-radius: clamp(14px, 3.200vw, 40px); overflow: hidden; background: #17181a; border: clamp(4px, .900vw, 11px) solid #17181a; box-shadow: 0 0 0 2px #5a5d61, 0 34px 50px -22px #7d1f4b8c }
 iframe { display: block; width: 100%; height: 100%; border: 0; border-radius: clamp(10px, 2.400vw, 29px); background: #c6c8cb }
 .cover, .close { display: none }
 .strap { position: absolute; right: 7%; top: calc(100% - 6px); width: 84px; height: 300px; pointer-events: none; overflow: visible }
@@ -55,16 +76,23 @@ iframe { display: block; width: 100%; height: 100%; border: 0; border-radius: cl
 
 .films { padding-block: clamp(64px, 9vw, 112px) }
 .lead { max-width: 58ch; margin-top: 14px; color: var(--soft); text-wrap: pretty }
-.films ul { display: grid; grid-template-columns: repeat(4, 1fr); gap: 36px 20px; margin-top: 40px }
-.films img { display: block; width: 100%; height: auto; border-radius: 6px; margin-bottom: 14px }
+.films ul { display: grid; grid-template-columns: repeat(4, 1fr); gap: 44px 26px; margin-top: 52px }
+/* prints stuck in a scrapbook */
+.films li { position: relative; padding: 10px 10px 16px; background: #fffdfb; box-shadow: 0 1px 2px #3b0b2433, 0 12px 20px -12px #3b0b2480 }
+.films li::before { content: ''; position: absolute; z-index: 1; left: 50%; top: -13px; width: 84px; height: 26px; margin-left: -42px; rotate: var(--t, -3deg); opacity: .86;
+  background: repeating-linear-gradient(115deg, #ffffff70 0 5px, #fff0 5px 12px) var(--tape, #ff9cc4); box-shadow: 0 1px 2px #3b0b2430;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 3px) 20%, 100% 40%, calc(100% - 3px) 60%, 100% 80%, calc(100% - 2px) 100%, 0 100%, 3px 80%, 0 60%, 3px 40%, 0 20%) }
+.films li:nth-child(4n + 2) { --tape: #8fd3ff; --t: 4deg } .films li:nth-child(4n + 3) { --tape: #ffe36b; --t: -5deg } .films li:nth-child(4n) { --tape: #a9e8b4; --t: 3deg }
+.films img { display: block; width: 100%; height: auto; margin-bottom: 14px }
+.films h3, .films li p { padding-inline: 4px }
 .films .big { grid-area: span 2 / span 2 } .films .big h3 { font-size: 1.600rem }
-.films .big img { aspect-ratio: 1 / .885; object-fit: cover }
-.films li:last-child { grid-column: span 2 } .films li:last-child img { aspect-ratio: 2.050 / .750; object-fit: cover; object-position: 50% 62% }
+.films .big img { aspect-ratio: 1 / .905; object-fit: cover }
+.films li:last-child { grid-column: span 2 } .films li:last-child img { aspect-ratio: 2.120 / .750; object-fit: cover; object-position: 50% 45% }
 .films p:not(.lead) { color: var(--soft); font-size: 1rem; line-height: 1.45 }
 
-.parts { background: var(--sky); padding-block: clamp(64px, 9vw, 112px) }
+.parts { padding-block: clamp(64px, 9vw, 112px) }
 .diagram { position: relative; margin-top: 40px }
-.diagram img { display: block; width: 100%; height: auto; border-radius: clamp(10px, 2.400vw, 30px); box-shadow: 0 26px 40px -22px #0b3a5c99 }
+.diagram img { display: block; width: 100%; height: auto; border-radius: clamp(10px, 2.400vw, 30px); box-shadow: 0 2px 4px #0b3a5c40, 0 26px 34px -20px #0b3a5cb3 }
 .diagram span { position: absolute; translate: -50% -50%; width: clamp(20px, 3vw, 34px); aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; background: var(--lemon); font-weight: 800; font-size: clamp(.750rem, 1.500vw, 1.0625rem); line-height: 1; box-shadow: 0 2px 5px #0006 }
 .parts ol { counter-reset: n; display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px 24px; margin-top: 40px }
 .parts li { counter-increment: n; line-height: 1.45 }
@@ -72,7 +100,7 @@ iframe { display: block; width: 100%; height: 100%; border: 0; border-radius: cl
 .parts b { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; font-size: 1.125rem }
 .parts b::before { content: counter(n); width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: var(--lemon); font-size: 1rem; line-height: 1 }
 
-.install { background: var(--lemon); padding-block: clamp(64px, 9vw, 112px); display: grid; grid-template-columns: 1fr 1fr; gap: 56px clamp(32px, 7vw, 96px); align-items: start }
+.install { padding-block: clamp(64px, 9vw, 112px); display: grid; grid-template-columns: 1fr 1fr; gap: 56px clamp(32px, 7vw, 96px); align-items: start }
 .install ol { counter-reset: n; display: grid; gap: 18px; margin: 28px 0 32px; max-width: 46ch }
 .install li { counter-increment: n; position: relative; padding-left: 46px; text-wrap: pretty }
 .install li::before { content: counter(n); position: absolute; left: 0; top: -2px; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: var(--ink); color: var(--lemon); font-weight: 800; line-height: 1 }
@@ -82,7 +110,7 @@ table { width: 100%; border-collapse: collapse; line-height: 1.4 }
 caption { text-align: left; font-weight: 800; font-size: 1.1875rem; padding-bottom: 14px }
 th, td { padding: 13px 0; border-top: 1px solid var(--line); text-align: left; vertical-align: top; font-weight: 500; font-variant-numeric: tabular-nums }
 th { width: 34%; padding-right: 16px; font-weight: 800 }
-footer { background: var(--pink); padding-block: 40px calc(40px + env(safe-area-inset-bottom)); font-size: 1rem }
+footer { padding-block: 40px calc(40px + env(safe-area-inset-bottom)); font-size: 1rem }
 
 @media (max-width: 900px) {
   .films ul, .parts ol { grid-template-columns: 1fr 1fr } .films .big { grid-area: span 1 / span 2 } .films .big img { aspect-ratio: 4 / 3 }
@@ -95,6 +123,7 @@ footer { background: var(--pink); padding-block: 40px calc(40px + env(safe-area-
   #prints li:nth-child(n + 4) { display: none }
   nav a { padding: 0 8px; font-size: 1rem }
 }
+@media (max-width: 760px) { .films ul { gap: 34px 14px } .films li { padding: 7px 7px 12px } }
 @media (max-width: 380px) { nav a:first-child { display: none } }
 
 /* Buttons this small can't be pressed, so on a phone the camera opens to fill the screen, turned sideways. */
@@ -104,7 +133,7 @@ footer { background: var(--pink); padding-block: 40px calc(40px + env(safe-area-
   .open .cover { display: none }
   .open { position: fixed; inset: 0; z-index: 20; background: var(--pink) }
   .open .strap { display: none }
-  .open .phone { width: min(calc(100dvh - 84px), calc((100dvw - 16px) * 2.204)); position: absolute; left: 50%; top: calc(50% - 34px); translate: -50% -50%; rotate: 90deg }
+  .open .phone { transform-origin: 50% 50%; width: min(calc(100dvh - 84px), calc((100dvw - 16px) * 2.204)); position: absolute; left: 50%; top: calc(50% - 34px); translate: -50% -50%; rotate: 90deg }
   .open .close { display: block; position: absolute; z-index: 3; white-space: nowrap; bottom: calc(14px + env(safe-area-inset-bottom)); left: 50%; translate: -50% 0; min-height: 48px; padding: 0 24px; border: 0; border-radius: 24px; background: var(--ink); color: #fff; font: 800 1rem 'M PLUS Rounded 1c', sans-serif }
 }
 @media (max-height: 480px) and (orientation: landscape) and (pointer: coarse) {

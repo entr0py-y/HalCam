@@ -9,7 +9,7 @@ const load = (name: string) => {
   if (!i) { i = new Image(); i.fetchPriority = 'high'; i.src = `/scenes/${name}.webp`; pictures.set(name, i) }
   return i
 }
-const BACK = ['iced', 'cafe', 'brunch'], FRONT = 'blossom'
+const BACK = ['falls', 'iced', 'cafe', 'brunch'], FRONT = 'blossom'
 
 /** The app's own camera, pointed at a picture until the visitor turns on theirs. */
 export class Camera extends PhoneCamera {
