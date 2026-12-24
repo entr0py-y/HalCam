@@ -1,0 +1,104 @@
+import { backLenses, type Lens } from '../native'
+
+export type Facing = 'environment' | 'user'
+const wait = (ms: number) => new Promise(r => setTimeout(r, ms))
+
+/** One camera stream at a time, feeding a hidden <video>. */
+export class Camera {
+  readonly video = Object.assign(document.createElement('video'), { playsInline: true, muted: true })
+  facing: Facing = 'environment'
+  lens = 0
+  lenses: Lens[] = []
+  private stream?: MediaStream
+  private opened = false
+  private job: Promise<unknown> = Promise.resolve()
+
+  get track() { return this.stream?.getVideoTracks()[0] }
+  get live() { return this.track?.readyState === 'live' && this.video.readyState >= 2 }
+  get hasLight() { return !!(this.track?.getCapabilities() as { torch?: boolean } | undefined)?.torch }
+
+  /** Calls queue up, so quick taps can't open two streams at once. */
+  open(facing = this.facing, lens = this.lens) {
+    const run = this.job.catch(() => {}).then(() => this.start(facing, lens))
+    this.job = run
+    return run
+  }
+
+  private async start(facing: Facing, lens: number) {
+    this.stop()
+    await this.request(facing, facing === 'environment' ? this.lenses[lens]?.deviceId : undefined)
+    if (facing === 'environment' && !this.lenses.length) {
+      // Android's automatic choice can be the ultrawide. The main back camera is number 0, and names
+      // are only readable once the camera is allowed, so look them up now and switch if needed.
+      this.lenses = await backLenses()
+      const want = (this.lenses[lens] ?? this.lenses[(lens = 0)])?.deviceId
+      if (want && this.track?.getSettings().deviceId !== want) { this.stop(); await this.request(facing, want) }
+    }
+    this.facing = facing
+    this.lens = lens
+  }
+
+  private async request(facing: Facing, deviceId?: string) {
+    const opening = navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: {
+        ...(deviceId ? { deviceId: { exact: deviceId } } : { facingMode: { ideal: facing } }),
+        width: { ideal: 1920 }, height: { ideal: 1440 }, frameRate: { ideal: 30 },
+      },
+    })
+    // The first time, the permission question can sit there for a while. After that, a slow camera is a stuck one.
+    let late = false
+    const giveUp = this.opened ? wait(6000).then(() => { late = true; throw new Error('The camera took too long to open') }) : new Promise<never>(() => {})
+    opening.then(s => { if (late) s.getTracks().forEach(t => t.stop()) }, () => {})
+    this.stream = await Promise.race([opening, giveUp])
+    giveUp.catch(() => {})
+    this.opened = true
+    this.video.srcObject = this.stream
+    await this.video.play()
+  }
+
+  stop() {
+    this.stream?.getTracks().forEach(t => t.stop())
+    this.stream = undefined
+    this.cropZoom = 1
+  }
+
+  async light(on: boolean) {
+    if (this.hasLight) await this.track!.applyConstraints({ advanced: [{ torch: on } as MediaTrackConstraintSet] }).catch(() => {})
+  }
+
+  /** Runs `grab` with the light on, once the exposure has settled. */
+  async withLight<T>(grab: () => Promise<T>) {
+    try { await this.light(true); await wait(650); return await grab() } finally { await this.light(false) }
+  }
+
+  // Android fills this in a moment after the camera opens, so ask each time instead of remembering.
+  private get lensZoom() { return Math.min(8, (this.track?.getCapabilities() as { zoom?: { max: number } } | undefined)?.zoom?.max ?? 1) }
+  /** Cameras without zoom of their own are cropped instead, up to 4x. */
+  get maxZoom() { return this.lensZoom > 1 ? this.lensZoom : 4 }
+  /** How much of the zoom has to be done by cropping. */
+  cropZoom = 1
+
+  private zoomTo?: number
+  private zooming = false
+  /** Newest value wins, so a fast roll doesn't pile up behind the camera. */
+  async zoom(value: number) {
+    if (this.lensZoom <= 1) { this.cropZoom = value; return }
+    this.cropZoom = 1
+    this.zoomTo = value
+    if (this.zooming) return
+    this.zooming = true
+    while (this.zoomTo !== undefined && this.track) {
+      const zoom = this.zoomTo
+      this.zoomTo = undefined
+      await this.track.applyConstraints({ advanced: [{ zoom } as MediaTrackConstraintSet] }).catch(() => {})
+    }
+    this.zooming = false
+  }
+
+  /** Freeze the current frame, zoomed as shown. */
+  freeze() {
+    const { videoWidth: w, videoHeight: h } = this.video, cw = Math.round(w / this.cropZoom), ch = Math.round(h / this.cropZoom)
+    return createImageBitmap(this.video, Math.round((w - cw) / 2), Math.round((h - ch) / 2), cw, ch)
+  }
+}

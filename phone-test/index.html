@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#c1c3c5">
+<link rel="icon" href="data:,">
+<title>HalCam phone test</title>
+<style>
+:root{--hi:#eceded;--lo:#76797c;--ink:#1b1c1e;--body:#c1c3c5}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0 auto;max-width:480px;padding:12px 16px 32px;background:var(--body);color:var(--ink);font:16px/1.4 ui-monospace,monospace;touch-action:manipulation}
+header{display:flex;justify-content:space-between;padding:4px 2px 10px}
+.lcd{position:relative;border:2px solid;border-color:var(--lo) var(--hi) var(--hi) var(--lo);background:#0b0c0d;padding:4px}
+canvas{display:block;width:100%;aspect-ratio:3/4;background:#0b0c0d}
+#msg{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:#fff;padding:24px}
+#msg:empty{display:none}
+button{font:inherit;color:inherit;min-height:48px;border:2px solid;border-color:var(--hi) var(--lo) var(--lo) var(--hi);background:var(--body);border-radius:0;padding:0 12px}
+button:active,button[aria-pressed=true]{border-color:var(--lo) var(--hi) var(--hi) var(--lo);background:#acafb1}
+button:disabled{color:#686b6e}
+button:focus-visible{outline:2px solid #1b1c1e;outline-offset:2px}
+.row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:10px}
+#start{width:100%;margin-top:10px}
+#ask{margin-top:14px} #ask p{margin:0 0 8px} #ask .row{grid-template-columns:1fr 1fr;margin:0}
+ul{list-style:none;padding:0;margin:16px 0 0} li{display:grid;grid-template-columns:56px 1fr;padding:8px 2px;border-top:1px solid #9b9ea1;overflow-wrap:anywhere}
+li b{font-weight:700} .bad b{color:#9c1208}
+#shot{display:block;width:100%;margin-top:14px} [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><span>HalCam</span><span>PHONE TEST</span></header>
+<div class="lcd"><canvas id="c" width="960" height="1280"></canvas><div id="msg">Tap START and allow the camera. The light will come on during the test.</div></div>
+<button id="start">START</button>
+<div class="row" id="ctl" hidden>
+  <button id="flash" aria-pressed="false">FLASH</button><button id="shoot">SHOOT</button><button id="flip">FLIP</button>
+  <button id="lens" style="grid-column:1/-1">LENS</button>
+</div>
+<div id="ask" hidden><p>Did you see the light come on?</p><div class="row"><button data-a="yes">YES</button><button data-a="no">NO</button></div></div>
+<img id="shot" alt="Your last shot" hidden>
+<div class="row" id="out" style="grid-template-columns:1fr 1fr" hidden><button id="save">SAVE</button><button id="share">SHARE</button></div>
+<ul id="log" aria-live="polite"></ul>
+<video id="v" playsinline muted style="position:fixed;width:1px;height:1px;opacity:0;pointer-events:none"></video>
+<script>
+const $ = id => document.getElementById(id), v = $('v'), canvas = $('c')
+const wait = ms => new Promise(r => setTimeout(r, ms))
+
+// Only numbers and text go back to the Mac. Photos stay on the phone.
+function report(test, ok, note, data = {}) {
+  const li = document.createElement('li'); if (!ok) li.className = 'bad'
+  const b = document.createElement('b'); b.textContent = ok ? 'OK' : 'FAIL'
+  const s = document.createElement('span'); s.textContent = `${test}: ${note}`
+  li.append(b, s); $('log').append(li)
+  fetch('/report', { method: 'POST', body: JSON.stringify({ test, ok, note, data }) }).catch(() => {})
+}
+addEventListener('error', e => report('script error', false, `${e.message} line ${e.lineno}`))
+addEventListener('unhandledrejection', e => report('script error', false, String(e.reason)))
+
+// ---- filter: SILVER, two passes (shrink + grade + noise, then bloom + over-sharpen)
+const gl = canvas.getContext('webgl2', { alpha: false, antialias: false })
+const VS = `#version 300 es
+in vec2 p; out vec2 uv; void main(){ uv=p*.5+.5; gl_Position=vec4(p,0,1); }`
+const GRADE = `#version 300 es
+precision highp float; in vec2 uv; out vec4 o; uniform sampler2D t; uniform vec2 crop; uniform float mirror,seed;
+float h(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031+seed); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
+vec3 s(vec2 d){ vec2 u=uv+d/vec2(480.,640.); u.y=1.-u.y; if(mirror>.5)u.x=1.-u.x; return texture(t,(u-.5)*crop+.5).rgb; }
+float c5(float x,float a,float b,float c,float d,float e){ x=clamp(x,0.,1.)*4.; return x<1.?mix(a,b,x):x<2.?mix(b,c,x-1.):x<3.?mix(c,d,x-2.):mix(d,e,x-3.); }
+void main(){
+  vec3 a=(s(vec2(-.25,-.25))+s(vec2(.25,-.25))+s(vec2(-.25,.25))+s(vec2(.25,.25)))*.25;
+  float y=dot(a,vec3(.299,.587,.114)); a=mix(vec3(y),a,.92); a=(a-.42)*1.16+.47;
+  a=vec3(c5(a.r,0.,.23,.52,.82,1.),c5(a.g,.02,.27,.57,.86,1.),c5(a.b,.06,.33,.62,.9,1.));
+  vec2 g=gl_FragCoord.xy; vec3 n=vec3(h(g),h(g+17.),h(g+41.))-.5;
+  o=vec4(a+n*.07*(1.15-y),1);
+}`
+const FINISH = `#version 300 es
+precision highp float; in vec2 uv; out vec4 o; uniform sampler2D t;
+void main(){
+  vec2 px=1./vec2(480.,640.); vec3 a=texture(t,uv).rgb;
+  vec3 b=(texture(t,uv+px*vec2(1.2,0)).rgb+texture(t,uv-px*vec2(1.2,0)).rgb+texture(t,uv+px*vec2(0,1.2)).rgb+texture(t,uv-px*vec2(0,1.2)).rgb)*.25;
+  vec3 g=vec3(0); for(int i=0;i<16;i++){ float f=float(i),r=3.+f*1.5; g+=max(texture(t,uv+px*r*vec2(cos(f*2.4),sin(f*2.4))).rgb-.68,0.)*3.1; }
+  a=clamp(a+(a-b)*1.3,0.,1.); o=vec4(1.-(1.-a)*(1.-clamp(g/16.,0.,1.)*vec3(.46,.49,.5)),1);
+}`
+let P1, P2, fbo, camTex, midTex, facing = 'environment', stream, track, running = false, frames = 0, flashOn = false, lastBlob, backs = [], lens = 0
+
+function program(fs) {
+  const p = gl.createProgram()
+  for (const [type, src] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, fs]]) {
+    const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s)
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s))
+    gl.attachShader(p, s)
+  }
+  gl.bindAttribLocation(p, 0, 'p'); gl.linkProgram(p)
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(p))
+  return p
+}
+function texture() {
+  const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t)
+  for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE)
+  for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR)
+  return t
+}
+function setupGL() {
+  if (!gl) throw Error('WebGL2 is not available')
+  P1 = program(GRADE); P2 = program(FINISH)
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW)
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
+  camTex = texture(); midTex = texture()
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 480, 640, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
+  fbo = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo)
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, midTex, 0)
+}
+function draw(src, w, h, mirror) {
+  const ar = w / h, crop = ar > .75 ? [.75 / ar, 1] : [1, ar / .75]
+  gl.bindTexture(gl.TEXTURE_2D, camTex)
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src)
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, 480, 640); gl.useProgram(P1)
+  gl.uniform2f(gl.getUniformLocation(P1, 'crop'), ...crop)
+  gl.uniform1f(gl.getUniformLocation(P1, 'mirror'), mirror ? 1 : 0)
+  gl.uniform1f(gl.getUniformLocation(P1, 'seed'), Math.random())
+  gl.drawArrays(gl.TRIANGLES, 0, 3)
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.useProgram(P2)
+  gl.bindTexture(gl.TEXTURE_2D, midTex); gl.drawArrays(gl.TRIANGLES, 0, 3)
+}
+function loop() {
+  if (running && v.readyState >= 2) { draw(v, v.videoWidth, v.videoHeight, facing === 'user'); frames++ }
+  requestAnimationFrame(loop)
+}
+
+// ---- camera
+async function open(face) {
+  running = false; stream?.getTracks().forEach(t => t.stop())
+  stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { ...(face === 'environment' && backs[lens] ? { deviceId: { exact: backs[lens].deviceId } } : { facingMode: { ideal: face } }), width: { ideal: 1920 }, height: { ideal: 1440 }, frameRate: { ideal: 30 } } })
+  track = stream.getVideoTracks()[0]; v.srcObject = stream; await v.play()
+  facing = face; running = true; await wait(700)
+}
+const torch = on => track.applyConstraints({ advanced: [{ torch: on }] })
+const probe = Object.assign(document.createElement('canvas'), { width: 32, height: 32 }).getContext('2d', { willReadFrequently: true })
+function brightness(src) {
+  probe.drawImage(src, 0, 0, 32, 32); const d = probe.getImageData(0, 0, 32, 32).data
+  let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] * .299 + d[i + 1] * .587 + d[i + 2] * .114
+  return Math.round(s / 1024)
+}
+async function step(name, fn) { try { await fn() } catch (e) { report(name, false, `${e.name}: ${e.message}`) } }
+
+async function runTests() {
+  $('start').disabled = true; $('msg').textContent = 'Waiting for the camera'
+  try { await open('environment') } catch (e) {
+    report('back camera', false, `${e.name}: ${e.message}`)
+    $('msg').textContent = e.name === 'NotAllowedError' ? 'Camera is blocked. Allow it in Chrome site settings, then tap START.' : 'The camera did not open. Close other camera apps, then tap START.'
+    $('start').disabled = false; return
+  }
+  // Chrome may hand us the ultrawide. Android numbers the main back camera 0, so start there.
+  const auto = track.getSettings().deviceId
+  backs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput' && /back/.test(d.label)).sort((a, b) => a.label.localeCompare(b.label, 'en', { numeric: true }))
+  report('lens Chrome picked', true, backs.find(d => d.deviceId === auto)?.label ?? 'unknown')
+  for (lens = backs.length - 1; lens >= 0; lens--) await step(backs[lens].label, async () => {
+    await open('environment')
+    const c = track.getCapabilities(); report(backs[lens].label, true, `up to ${c.width.max} x ${c.height.max}, light: ${c.torch ? 'yes' : 'no'}`, { caps: c })
+  })
+  lens = 0
+  if (!running) await step('main lens', () => open('environment'))
+  $('msg').textContent = ''; $('start').hidden = true
+  const s = track.getSettings(), caps = track.getCapabilities?.() ?? {}
+  const lenses = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput').map(d => d.label)
+  report('back camera', true, `${v.videoWidth} x ${v.videoHeight}`, { settings: s, caps, lenses, ua: navigator.userAgent })
+
+  await step('live filter', async () => {
+    let cam = 0, on = true; const tick = () => { cam++; if (on) v.requestVideoFrameCallback(tick) }; v.requestVideoFrameCallback(tick)
+    frames = 0; const t = performance.now(); await wait(4000); on = false
+    const sec = (performance.now() - t) / 1000, draws = Math.round(frames / sec), camFps = Math.round(cam / sec)
+    report('live filter', draws >= 24 && camFps >= 20, `${draws} draws/s, camera ${camFps} fps`, { draws, camFps, light: brightness(v) })
+  })
+  await step('steady light', async () => {
+    if (!caps.torch) throw Error('Chrome says this lens has no light')
+    const before = brightness(v)
+    try { await torch(true); await wait(1200); const after = brightness(v); report('steady light', true, `accepted, brightness ${before} to ${after}`, { before, after }) }
+    finally { await torch(false).catch(() => {}) }
+  })
+  await wait(800)
+  await step('full photo with flash', async () => {
+    const ic = new ImageCapture(track), pc = await ic.getPhotoCapabilities(), modes = pc.fillLightMode ?? []
+    const t = performance.now(), blob = await ic.takePhoto(modes.includes('flash') ? { fillLightMode: 'flash' } : {})
+    const ms = Math.round(performance.now() - t), bmp = await createImageBitmap(blob)
+    report('full photo with flash', modes.includes('flash'), `${bmp.width} x ${bmp.height} in ${ms} ms, flash modes: ${modes.join(', ') || 'none'}`, { ms, w: bmp.width, h: bmp.height, bytes: blob.size, modes, light: brightness(bmp) })
+    bmp.close()
+  })
+  await step('front camera', async () => { await open('user'); report('front camera', true, `${v.videoWidth} x ${v.videoHeight}`, { settings: track.getSettings() }) })
+  await step('back again', async () => { await open('environment'); report('back again', true, 'switched back') })
+  $('ctl').hidden = false; $('ask').hidden = false
+}
+
+async function shoot() {
+  $('shoot').disabled = true
+  const t = performance.now(), lit = flashOn && facing === 'environment'
+  try {
+    if (lit) { await torch(true); await wait(650) }
+    draw(v, v.videoWidth, v.videoHeight, false)
+    lastBlob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', .72))
+    if ($('shot').src) URL.revokeObjectURL($('shot').src)
+    $('shot').src = URL.createObjectURL(lastBlob); $('shot').hidden = $('out').hidden = false
+    report('shot', true, `${Math.round(performance.now() - t)} ms, ${Math.round(lastBlob.size / 1024)} KB${lit ? ', flash' : ''}`, { lit, facing })
+  } catch (e) { report('shot', false, `${e.name}: ${e.message}`) }
+  finally { if (lit) await torch(false).catch(() => {}); $('shoot').disabled = false }
+}
+const fileName = () => `halcam-${new Date().toISOString().replace(/[:.]/g, '-')}.jpg`
+
+$('start').onclick = runTests
+$('shoot').onclick = shoot
+$('flash').onclick = () => { flashOn = !flashOn; $('flash').setAttribute('aria-pressed', flashOn) }
+$('flip').onclick = async () => { $('flip').disabled = true; await step('flip', () => open(facing === 'user' ? 'environment' : 'user')); $('flip').disabled = false }
+$('lens').onclick = async () => {
+  if (!backs.length) return
+  $('lens').disabled = true; lens = (lens + 1) % backs.length
+  await step('lens', async () => { await open('environment'); $('lens').textContent = `LENS ${lens + 1}/${backs.length}`; report('lens', true, `now ${backs[lens].label}`) })
+  $('lens').disabled = false
+}
+$('ask').onclick = e => { const a = e.target.dataset?.a; if (a) { report('light seen by you', a === 'yes', a); $('ask').hidden = true } }
+$('save').onclick = () => { const a = document.createElement('a'); a.href = $('shot').src; a.download = fileName(); a.click(); report('save', true, 'sent to Downloads, check your gallery') }
+$('share').onclick = () => step('share', async () => {
+  const files = [new File([lastBlob], fileName(), { type: 'image/jpeg' })]
+  if (!navigator.canShare?.({ files })) throw Error('sharing photos is not supported here')
+  await navigator.share({ files }); report('share', true, 'share sheet worked')
+})
+try { setupGL(); loop(); report('filter engine', true, 'shaders compiled') } catch (e) { report('filter engine', false, e.message) }
+</script>
+</body>
+</html>

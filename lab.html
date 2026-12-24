@@ -1,0 +1,16 @@
+<!doctype html>
+<!-- Tuning bench, not part of the app. npm run dev, then open /lab.html -->
+<meta charset="utf-8" /><title>HalCam lab</title>
+<style>body{margin:16px;font:14px sans-serif;display:grid;grid-template-columns:repeat(4,1fr);gap:12px}img,canvas{width:100%;display:block}</style>
+<script type="module">
+  import { RECIPES } from '/src/engine/recipes.ts'
+  import { develop } from '/src/engine/develop.ts'
+  const q = new URLSearchParams(location.search) // ?quality=1&strength=0.5
+  const src = new Image(); src.src = '/design/looks/_source.png'; await src.decode()
+  for (const r of RECIPES) {
+    const f = document.createElement('div'); f.textContent = r.name; document.body.append(f)
+    const turn = r.id === 'noir' ? -90 : 0
+    const i = new Image(); i.src = URL.createObjectURL(await develop(src, src.width, src.height, { camera: r.id, strength: +(q.get('strength') ?? 1), quality: +(q.get('quality') ?? 3), turn, date: Date.now() })); f.append(i)
+  }
+  document.title = 'done'
+</script>

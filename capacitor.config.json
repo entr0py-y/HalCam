@@ -1,0 +1,7 @@
+{
+  "appId": "com.halcam.app",
+  "appName": "HalCam",
+  "webDir": "dist",
+  "backgroundColor": "#c6c8cb",
+  "plugins": { "SystemBars": { "style": "LIGHT", "hidden": true } }
+}

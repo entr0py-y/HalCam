@@ -1,0 +1,27 @@
+# HalCam
+
+An Android camera app that turns your phone into a 2000s digicam. Pick a film, press the shutter, and the photo comes out finished.
+
+- Eight looks: SILVER, VGA, POCKET, TAPE, SUNBURN, LILAC, BLEACH and NOIR, live in the viewfinder
+- Photos and video with sound, five quality levels, 16:9 or 4:3
+- Date stamp burned into the picture, with a clock you can set to any day
+- Roll: change the look, strength, quality or date afterwards, from the untouched original
+- Zoom wheel, spirit level, grids, flash, self-timer, volume-button shutter
+- No account, no server, works offline
+
+![SILVER](design/looks/silver.jpg)
+
+## Build
+
+Needs Node 24+, Android Studio, and a phone with Android 10 or newer connected by USB.
+
+```
+npm install
+npm run phone   # build and install on the phone
+npm run apk     # only build the APK
+npm run dev     # then open /lab.html to tune the looks
+```
+
+`android/gradle.properties` points at Android Studio's Java on macOS. Change `org.gradle.java.home` on other systems.
+
+React, TypeScript and WebGL2 inside Capacitor, with a small Java plugin. See [PLAN.md](PLAN.md) for how it fits together.
