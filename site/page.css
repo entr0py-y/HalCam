@@ -4,10 +4,10 @@
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent }
 html { overflow-x: clip; scroll-behavior: smooth; -webkit-text-size-adjust: 100%; scrollbar-color: var(--hot) var(--pink); background: var(--pink) }
-body { margin: 0; color: var(--ink); background: var(--blush); font: 500 1.0625rem/1.55 'M PLUS Rounded 1c', ui-rounded, system-ui, sans-serif; overflow-x: hidden }
+body { margin: 0; color: var(--ink); background: var(--blush); font: 500 1.0625rem/1.55 'M PLUS Rounded 1c', ui-rounded, system-ui, sans-serif; overflow-x: clip }
 ::selection { background: var(--ink); color: var(--pink) }
 h1, h2, h3 { margin: 0; font-weight: 800; text-wrap: balance }
-h1 { font-size: clamp(2.500rem, 4.500vw, 3.900rem); line-height: 1.04; letter-spacing: -.035em }
+h1 { font-size: clamp(2.250rem, 4.200vw, 3.650rem); line-height: 1.04; letter-spacing: -.035em }
 h2 { font-size: clamp(1.750rem, 3.200vw, 2.600rem); line-height: 1.12; letter-spacing: -.025em; scroll-margin-top: 32px }
 h3 { font-size: 1.1875rem; line-height: 1.3 }
 p { margin: 0 } ul, ol { margin: 0; padding: 0; list-style: none }
@@ -30,9 +30,25 @@ header { position: relative; z-index: 9 }
   -webkit-mask: radial-gradient(circle at 50% 100%, #000 calc(var(--r) - .5px), #0000 var(--r)) 0 100% / 32px var(--r) repeat-x; mask: radial-gradient(circle at 50% 100%, #000 calc(var(--r) - .5px), #0000 var(--r)) 0 100% / 32px var(--r) repeat-x }
 /* the shadow a cloth drops on the one under it */
 .films .cloth::before, .parts .cloth::before, .install .cloth::before, footer .cloth::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 58px; background: linear-gradient(#0000, #3b0b2414 40%, #3b0b244d) }
-.word { display: inline-block; will-change: transform }
-.heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
-.roll { position: absolute; left: 0; top: 0; width: 40px; height: 40px; margin: -20px 0 0 -20px; overflow: visible; filter: drop-shadow(0 3px 3px #3b0b2450); pointer-events: none; z-index: 2 }
+.word { display: inline-block }
+/* headings are snipped out of different papers and stuck down, one word a piece */
+.cut, h2 .word { --paper: #fffdf8; --snip: polygon(0 7%, 38% 2%, 100% 0, 98.500% 52%, 100% 95%, 55% 100%, 1.500% 97%); display: inline-block; position: relative; isolation: isolate; padding: .1em .26em .13em; margin: .05em -.03em; rotate: -1.600deg; filter: drop-shadow(0 1px .5px #3b0b2459) drop-shadow(0 5px 5px #3b0b2433) }
+.cut::before, h2 .word::before { content: ''; position: absolute; z-index: -1; inset: 0; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.55 .7' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .23 0 0 0 0 .04 0 0 0 0 .14 0 0 0 .55 -.2'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23g)' opacity='.38'/%3E%3C/svg%3E"), var(--paper); clip-path: var(--snip) }
+.cut:nth-of-type(6n + 2), h2 .word:nth-of-type(6n + 2) { --paper: #ffe777; --snip: polygon(1.500% 0, 60% 4%, 99% 1%, 100% 60%, 98% 100%, 42% 96%, 0 100%, 1% 45%); rotate: 1.200deg }
+.cut:nth-of-type(6n + 3), h2 .word:nth-of-type(6n + 3) { --paper: repeating-linear-gradient(#0000 0 .27em, #4f9ad666 .27em calc(.27em + 1.500px)) #fffefa; --snip: polygon(0 3%, 100% 6%, 97.500% 100%, 48% 97%, 2% 100%); rotate: -.8deg }
+.cut:nth-of-type(6n + 4), h2 .word:nth-of-type(6n + 4) { --paper: #ff9cc4; --snip: polygon(2% 5%, 45% 0, 98% 4%, 100% 97%, 62% 94%, 0 100%); rotate: 2deg }
+.cut:nth-of-type(6n + 5), h2 .word:nth-of-type(6n + 5) { --paper: linear-gradient(90deg, #ff5c9d3d 50%, #0000 0) 0 0 / .36em .36em, linear-gradient(#ff5c9d3d 50%, #0000 0) 0 0 / .36em .36em, #fffdf8; --snip: polygon(0 0, 52% 3%, 100% 0, 99% 48%, 100% 100%, 30% 96%, 1.500% 99%); rotate: -2.200deg }
+.cut:nth-of-type(6n), h2 .word:nth-of-type(6n) { --paper: #a9dcff; --snip: polygon(1% 4%, 70% 0, 100% 5%, 98% 96%, 50% 100%, 0 95%); rotate: 1.500deg }
+/* blurred shadows are slow to move on a phone, so there each scrap gets a flat one */
+@media (max-width: 760px), (pointer: coarse) {
+  .cut, h2 .word { filter: none }
+  .cut::after, h2 .word::after { content: ''; position: absolute; z-index: -2; inset: 0; translate: 0 2.500px; background: #3b0b2438; clip-path: var(--snip) }
+}
+/* no scrap the same colour as the cloth under it */
+.hero .cut:nth-of-type(6n + 4) { --paper: #b5f0c1 } .parts h2 .word:nth-of-type(6n) { --paper: #ffe777 } .install h2 .word:nth-of-type(6n + 2) { --paper: #a9dcff }
+@media print { .word { transform: none !important; opacity: 1 !important } }
+.heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; user-select: none; -webkit-user-select: none }
+.roll { position: absolute; left: 0; top: 0; width: 40px; height: 40px; margin: -20px 0 0 -20px; overflow: visible; border-radius: 50%; box-shadow: 0 3px 4px -1px #3b0b2466; will-change: transform; pointer-events: none; z-index: 2 }
 .skip { position: absolute; left: 12px; top: -60px; z-index: 9; padding: 10px 18px; border-radius: 24px; background: var(--ink); color: #fff } .skip:focus { top: 12px }
 
 header { display: flex; justify-content: space-between; align-items: center; min-height: 72px }
@@ -47,7 +63,7 @@ nav a { min-height: 44px; display: grid; place-items: center; padding: 0 10px; t
 .hero { padding-block: 12px 84px }
 .pitch { display: flex; justify-content: space-between; align-items: end; gap: 24px 48px; margin-bottom: 32px }
 .get { flex: none; display: grid; gap: 10px; justify-items: end; text-align: right }
-.get p { font-size: 1rem }
+.get p { font-size: 1rem; max-width: 27ch; text-wrap: balance } @media (max-width: 760px) { .get p { max-width: none } }
 
 /* stickers, stuck on the page until someone peels them off */
 .sticker { position: absolute; z-index: 3; width: var(--size); height: var(--size); margin-left: calc(var(--size) / -2); opacity: 0; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none }
@@ -55,15 +71,14 @@ nav a { min-height: 44px; display: grid; place-items: center; padding: 0 10px; t
 .sticker svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 1px 1px #3b0b2459); transition: transform .2s var(--out), filter .2s var(--out); font-family: 'M PLUS Rounded 1c', sans-serif }
 .sticker.up { cursor: grabbing; z-index: 8 } .sticker.up svg { transform: scale(1.12) rotate(-6deg); filter: drop-shadow(0 14px 10px #3b0b2459) }
 @media (hover: hover) and (pointer: fine) { .sticker:not(.up):hover svg { transform: perspective(300px) rotateX(16deg) rotateY(-12deg) scale(1.05); filter: drop-shadow(0 5px 4px #3b0b2466) } }
-@media (max-width: 1000px) { .sticker { --size: 68px !important } .sticker.wide { display: none } .films .sticker { --size: 56px !important; top: 2px !important } }
+@media (max-width: 1000px) { .sticker { --size: 68px !important } .sticker.wide { display: none } .films .sticker, .install .sticker { --size: 56px !important; top: 2px !important } .parts .sticker { --size: 52px !important; bottom: 6px !important } }
 
 /* the phone, holding the real app */
 .stage { position: relative }
 .phone { transform-origin: 50% 100%; position: relative; z-index: 1; aspect-ratio: 800 / 363; border-radius: clamp(14px, 3.200vw, 40px); overflow: hidden; background: #17181a; border: clamp(4px, .900vw, 11px) solid #17181a; box-shadow: 0 0 0 2px #5a5d61, 0 34px 50px -22px #7d1f4b8c }
 iframe { display: block; width: 100%; height: 100%; border: 0; border-radius: clamp(10px, 2.400vw, 29px); background: #c6c8cb }
 .cover, .close { display: none }
-.strap { position: absolute; right: 7%; top: calc(100% - 6px); width: 84px; height: 300px; pointer-events: none; overflow: visible }
-#strap { transform-origin: 45px 0; transform-box: view-box }
+.strap { position: absolute; right: 7%; top: calc(100% - 6px); width: 84px; height: 300px; transform-origin: 50% 0; will-change: transform; pointer-events: none; overflow: visible }
 .bead { font: 800 15px 'M PLUS Rounded 1c', sans-serif; text-anchor: middle; fill: var(--ink) }
 
 .tray { position: relative; min-height: 262px; padding: 30px 150px 0 0; display: flex; flex-direction: column; justify-content: space-between; gap: 20px }
@@ -83,6 +98,7 @@ iframe { display: block; width: 100%; height: 100%; border: 0; border-radius: cl
 .films ul { display: grid; grid-template-columns: repeat(4, 1fr); gap: 44px 26px; margin-top: 52px }
 /* prints stuck in a scrapbook */
 .films li { position: relative; padding: 10px 10px 16px; background: #fffdfb; box-shadow: 0 1px 2px #3b0b2433, 0 calc(12px + 46px * var(--up, 0)) calc(20px + 34px * var(--up, 0)) -12px #3b0b2480 }
+@media (max-width: 760px), (pointer: coarse) { .films li, .phone { will-change: transform } }
 .films li::before { content: ''; position: absolute; z-index: 1; left: 50%; top: -13px; width: 84px; height: 26px; margin-left: -42px; rotate: var(--t, -3deg); opacity: .86;
   background: repeating-linear-gradient(115deg, #ffffff70 0 5px, #fff0 5px 12px) var(--tape, #ff9cc4); box-shadow: 0 1px 2px #3b0b2430;
   clip-path: polygon(0 0, 100% 0, calc(100% - 3px) 20%, 100% 40%, calc(100% - 3px) 60%, 100% 80%, calc(100% - 2px) 100%, 0 100%, 3px 80%, 0 60%, 3px 40%, 0 20%) }

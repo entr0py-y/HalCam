@@ -19,16 +19,16 @@ const ART = {
 type Spot = { art: keyof typeof ART; in: string; x: number; y: string; size: number; turn: number; wide?: true }
 // x is a share of the section's width, y is from its top (or its bottom, when negative)
 const SPOTS: Spot[] = [
-  { art: 'flip', in: '.hero', x: .43, y: '88px', size: 92, turn: 12, wide: true },
-  { art: 'heart', in: '.hero', x: .72, y: '18px', size: 54, turn: -14, wide: true },
+  { art: 'flip', in: '.hero', x: .675, y: '66px', size: 88, turn: 12, wide: true },
+  { art: 'heart', in: '.hero', x: .76, y: '6px', size: 54, turn: -14, wide: true },
   { art: 'tape', in: '.hero', x: .55, y: '-226px', size: 112, turn: -9, wide: true },
   { art: 'bubble', in: '.hero', x: .715, y: '-176px', size: 96, turn: 8, wide: true },
   { art: 'cam', in: '.films', x: .86, y: '70px', size: 108, turn: 10 },
-  { art: 'cherry', in: '.films', x: .765, y: '104px', size: 78, turn: -10, wide: true },
+  { art: 'cherry', in: '.films', x: .775, y: '172px', size: 78, turn: -10, wide: true },
   { art: 'flower', in: '.films', x: .485, y: '-84px', size: 76, turn: 14, wide: true },
   { art: 'battery', in: '.parts', x: .83, y: '78px', size: 104, turn: -8, wide: true },
   { art: 'cd', in: '.parts', x: .71, y: '64px', size: 92, turn: 16, wide: true },
-  { art: 'flower', in: '.parts', x: .84, y: '-66px', size: 62, turn: -12 },
+  { art: 'flower', in: '.parts', x: .84, y: '-34px', size: 62, turn: -12 },
   { art: 'floppy', in: '.install', x: .37, y: '-150px', size: 98, turn: 11, wide: true },
   { art: 'card', in: '.install', x: .88, y: '40px', size: 82, turn: 9 },
   { art: 'heart', in: '.install', x: .52, y: '-70px', size: 46, turn: -16, wide: true },

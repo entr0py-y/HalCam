@@ -93,7 +93,9 @@ export class Camera extends PhoneCamera {
     const paint = now.from === 'lens' ? () => this.real(facing) : () => this.picture(facing)
     if (now.from === 'pictures') await load(facing === 'user' ? FRONT : BACK[Math.max(0, now.scene)]).decode().catch(() => {})
     paint()
-    this.timer = window.setInterval(paint, 33)
+    // lying on a phone's page the camera is tiny, so half the frames will do until it is picked up
+    let beat = 0
+    this.timer = window.setInterval(() => { if (innerWidth > 480 || beat++ % 2) paint() }, 33)
     this.stream = this.stage.captureStream(30)
     this.video.srcObject = this.stream
     await this.video.play()

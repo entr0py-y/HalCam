@@ -1,14 +1,17 @@
 // Everything on the page that has weight. One loop moves it all: things are pushed (by scrolling, a photo,
-// a breath of wind) and settle by themselves. Nothing follows a fixed timeline, so no two scrolls look the same.
+// a breath of wind) and settle by themselves. Text is the exception: it moves in at a nearly even speed.
 
 const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v))
 const smooth = (t: number) => t * t * (3 - 2 * t)
+/** Text moves at an almost even speed: a straight line with only a little softness at both ends. */
+const nearlyStraight = (t: number) => t * .7 + smooth(t) * .3
+const SECONDS: Partial<Record<Kind, number>> = { word: .8, row: .4, plain: .4 }
 /** The same "random" number every visit, -1 to 1. */
 const luck = (i: number, k: number) => { const s = Math.sin(i * 91.7 + k * 37.3) * 4375.5; return (s - Math.floor(s)) * 2 - 1 }
 const all = <T extends Element = HTMLElement>(q: string, from: ParentNode = document) => [...from.querySelectorAll<T & Element>(q)] as T[]
 
 type Kind = 'word' | 'print' | 'diagram' | 'dot' | 'row' | 'plain'
-type Thing = { el: HTMLElement; kind: Kind; i: number; top: number; reach: number; wait: number; held: number; at: number; v: number; sway: number; sv: number }
+type Thing = { el: HTMLElement; kind: Kind; i: number; top: number; reach: number; wait: number; held: number; at: number; drawn: string; v: number; sway: number; sv: number }
 
 const [R, BEAD, PITCH] = [16, 18, 32]
 
@@ -31,18 +34,20 @@ function words(h: HTMLElement) {
 }
 
 export function motion(calm: boolean, stage: HTMLElement) {
-  const strap = document.getElementById('strap')!, phone = stage.querySelector<HTMLElement>('.phone')!
+  const strap = document.querySelector<SVGElement>('.strap')!, phone = stage.querySelector<HTMLElement>('.phone')!
+  // phones get the same show with less to redraw: no lifting shadows, and only the photos rock while you scroll
+  const light = matchMedia('(max-width: 760px), (pointer: coarse)').matches
   let angle = 0, speed = 0
   const swing = (push: number) => { if (!calm) speed += push }
   const beads = all<SVGElement>('.roll').map((el, i) => ({ el, edge: el.parentElement!, x: 0, v: 0, up: 0, uv: 0, from: [.1, .88, .16][i], to: [.86, .12, .8][i], started: false }))
+  all('h2').forEach(words) // each word is its own scrap of paper, moving or not
   if (calm) {
     for (const b of beads) b.el.style.transform = `translate(${b.to * document.documentElement.clientWidth}px, ${-(R + BEAD)}px)`
     return { swing }
   }
 
-  all('h1, h2').forEach(words)
   const kinds: [string, Kind][] = [['.word', 'word'], ['.films li', 'print'], ['.diagram', 'diagram'], ['.diagram span', 'dot'], ['.install tr', 'row'], ['.parts li, .install li, .lead, .qr', 'plain']]
-  const things: Thing[] = kinds.flatMap(([q, kind]) => all(q).map((el, i) => ({ el, kind, i, top: 0, reach: 200, wait: 0, held: 0, at: 1, v: 0, sway: 0, sv: 0 })))
+  const things: Thing[] = kinds.flatMap(([q, kind]) => all(q).map((el, i) => ({ el, kind, i, top: 0, reach: 200, wait: 0, held: 0, at: 1, drawn: '', v: 0, sway: 0, sv: 0 })))
   let vh = 0, vw = 0, y = scrollY, lastY = y, rush = 0, gust = 3
   function measure() {
     vh = innerHeight; vw = document.documentElement.clientWidth
@@ -53,18 +58,32 @@ export function motion(calm: boolean, stage: HTMLElement) {
       // near the foot of the page there is less left to scroll, so those settle sooner
       t.reach = Math.max(40, Math.min(vh * .3, end - t.top - 60))
       // neighbours land one after another: seconds, from how far along the line they are
-      t.wait = t.kind === 'dot' ? .25 + t.i * .07 : t.kind === 'row' ? t.i * .03 : (t.el.offsetLeft / vw) * (t.kind === 'print' ? .22 : .28)
+      t.wait = t.kind === 'dot' ? .25 + t.i * .07 : t.kind === 'row' ? t.i * .015 : (t.el.offsetLeft / vw) * (t.kind === 'print' ? .22 : t.kind === 'word' ? .5 : .1)
     }
   }
 
+  /** How much of it has to be on screen before it moves. Small text sets off just before it appears, so nobody waits to read. */
+  const due = (t: Thing) => t.kind === 'row' || t.kind === 'plain' ? (t.held > 0 ? -110 : -50) : t.reach * (t.held > 0 ? .1 : .4)
+
   function show(t: Thing) {
-    const off = 1 - t.at, a = luck(t.i, 1), b = luck(t.i, 2), s = t.sway, st = t.el.style
-    if (t.kind === 'word') st.transform = `translateY(${(off * (34 + 22 * Math.abs(a)) + s * .5).toFixed(2)}px) rotate(${(off * a * 11 + s * a * .12).toFixed(2)}deg)`
+    const off = 1 - (SECONDS[t.kind] ? nearlyStraight(t.at) : t.at), a = luck(t.i, 1), b = luck(t.i, 2), s = light && t.kind !== 'print' ? 0 : t.sway, st = t.el.style
+    // nothing to do for something that has landed and is lying still
+    const now = `${t.at.toFixed(4)} ${s.toFixed(2)}`
+    if (now === t.drawn) return
+    t.drawn = now
+    // its own layer while it moves, plain sharp text again once it is down
+    if (t.kind !== 'print') st.willChange = t.at > .9995 && Math.abs(s) < .05 ? '' : 'transform, opacity'
+    if (t.kind === 'word') {
+      // loosely scattered: most come up from below, some drop in from above, each in one straight run
+      const far = Math.min(1, .35 + vw / 1500), down = (b > .45 ? -1 : 1) * (16 + 18 * Math.abs(luck(t.i, 3)))
+      st.transform = `translate(${(off * a * 30 * far).toFixed(2)}px, ${(off * down * far + s * .5).toFixed(2)}px) rotate(${(off * luck(t.i, 4) * 7 + s * a * .12).toFixed(2)}deg) scale(${(1 + off * luck(t.i, 5) * .04).toFixed(3)})`
+      st.opacity = clamp(t.at * 2.5).toFixed(2)
+    }
     else if (t.kind === 'print') {
       // tossed onto the page: comes in high and turned, flips flat, and its shadow closes up as it lands
       const up = Math.max(0, off)
       st.transform = `perspective(1100px) translate(${(a * 90 * off).toFixed(1)}px, ${((110 + 60 * Math.abs(b)) * off + s * 1.7).toFixed(1)}px) rotateX(${(off * (38 + 14 * b) - s * .5).toFixed(2)}deg) rotateY(${(off * a * -26).toFixed(2)}deg) rotate(${(luck(t.i, 4) * 1.7 + luck(t.i, 3) * 17 * off + s * .17 * (a > 0 ? 1 : -1)).toFixed(2)}deg) scale(${(1 + up * .07).toFixed(3)})`
-      st.setProperty('--up', up.toFixed(2))
+      if (!light) st.setProperty('--up', up.toFixed(2))
     } else if (t.kind === 'diagram') st.transform = `perspective(1500px) translateY(${(off * 90).toFixed(1)}px) rotateX(${(off * -34 - s * .22).toFixed(2)}deg) scale(${(1 - off * .09).toFixed(3)})`
     else if (t.kind === 'dot') { st.transform = `translateY(${(off * -70).toFixed(1)}px) scale(${clamp(.4 + t.at * .6, 0, 1.3).toFixed(3)})`; st.opacity = clamp(t.at * 2).toFixed(2) }
     else if (t.kind === 'row') st.transform = `translateX(${(off * (70 + t.i * 16) + s * .4).toFixed(1)}px) rotate(${(off * 1.5).toFixed(2)}deg)`
@@ -85,10 +104,14 @@ export function motion(calm: boolean, stage: HTMLElement) {
       const seen = y + vh - t.top
       if (seen < -400 || seen > vh + 1500) continue
       // Once it is far enough in view it goes all the way, even if the scrolling stops. Out of view, it lets go again.
-      t.held = seen > t.reach * (t.held > 0 ? .1 : .4) ? t.held + dt : 0
-      const to = t.held > t.wait ? 1 : 0, stiff = t.kind === 'dot' ? 170 : t.kind === 'word' ? 130 : t.kind === 'print' ? 62 + 26 * Math.abs(luck(t.i, 5)) : 80
-      t.v += ((to - t.at) * stiff - t.v * (t.kind === 'dot' ? 13 : t.kind === 'print' ? 10.5 : 15)) * dt
-      t.at += t.v * dt
+      t.held = seen > due(t) ? t.held + dt : 0
+      const to = t.held > t.wait ? 1 : 0, seconds = SECONDS[t.kind]
+      if (seconds) t.at = clamp(t.at + (to ? dt : -dt) / seconds)
+      else {
+        const stiff = t.kind === 'dot' ? 170 : t.kind === 'print' ? 62 + 26 * Math.abs(luck(t.i, 5)) : 80
+        t.v += ((to - t.at) * stiff - t.v * (t.kind === 'dot' ? 13 : t.kind === 'print' ? 10.5 : 15)) * dt
+        t.at += t.v * dt
+      }
       t.sv += (-70 * t.sway - 7.5 * t.sv + rush * (t.kind === 'print' ? .06 : t.kind === 'dot' ? 0 : .032) * (1 + .5 * luck(t.i, 6))) * dt
       t.sway += t.sv * dt
     }
@@ -107,14 +130,15 @@ export function motion(calm: boolean, stage: HTMLElement) {
 
   function draw() {
     const open = stage.classList.contains('open')
-    strap.setAttribute('transform', `rotate(${angle.toFixed(2)} 45 0)`)
-    if (!open && y < vh * 1.4) {
+    if (y < vh * 1.6) strap.style.transform = `rotate(${angle.toFixed(2)}deg)`
+    if (!light && !open && y < vh * 1.4) {
       const away = smooth(clamp(y / (vh * .95)))
       phone.style.transform = away > .001 ? `perspective(1400px) rotateX(${(away * 17).toFixed(2)}deg) rotate(${(away * -.8).toFixed(2)}deg) scale(${(1 - away * .035).toFixed(3)})` : ''
     }
     for (const t of things) if (y + vh - t.top > -500 && y - t.top < 900) show(t)
 
     for (const b of beads) {
+      if (Math.abs(y + vh / 2 - b.edge.offsetTop) > vh) continue
       const dx = ((((b.x % PITCH) + PITCH) % PITCH) - PITCH / 2)
       b.el.style.transform = `translate(${b.x.toFixed(2)}px, ${(-b.up - Math.sqrt((R + BEAD) ** 2 - dx * dx)).toFixed(2)}px) rotate(${((b.x / BEAD) * 57.3).toFixed(1)}deg)`
     }
@@ -130,10 +154,11 @@ export function motion(calm: boolean, stage: HTMLElement) {
     draw()
   }
   measure()
-  addEventListener('resize', measure); addEventListener('load', measure)
+  // a phone's address bar sliding away is not a new layout
+  addEventListener('resize', () => { if (!light || document.documentElement.clientWidth !== vw) measure() }); addEventListener('load', measure)
   new ResizeObserver(measure).observe(document.body)
-  // what is further down waits off its mark. What is on screen starts in place, except the headline, which lands.
-  for (const t of things) t.at = t.kind === 'word' && t.top < vh ? 0 : scrollY + vh - t.top > t.reach * .4 ? 1 : 0
+  // what is further down waits off its mark. What is on screen starts in place.
+  for (const t of things) t.at = scrollY + vh - t.top > due(t) ? 1 : 0
   draw()
   requestAnimationFrame(tick)
   return { swing }
