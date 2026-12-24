@@ -3,3 +3,6 @@ dist
 .DS_Store
 phone-test/results.jsonl
 *.apk
+site/dist
+site/public
+.vercel

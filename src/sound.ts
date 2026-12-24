@@ -1,3 +1,5 @@
+import { native } from './native'
+
 let ctx: AudioContext | undefined
 
 function tone(freq: number, at: number, len: number) {
@@ -18,6 +20,8 @@ export const notchSound = () => { tone(2900, 0, 0.007); tone(900, 0.006, 0.01) }
 
 /** Metal blades sliding apart: a scrape that rises, a tick as each blade lets go, then a clack at the end. */
 export function irisSound() {
+  // Browsers hold sound back until the first tap, and it would then play late.
+  if (!native && !navigator.userActivation?.hasBeenActive) return
   ctx ??= new AudioContext()
   if (ctx.state === 'suspended') void ctx.resume()
   const t = ctx.currentTime + 0.02, len = 0.62, rate = ctx.sampleRate

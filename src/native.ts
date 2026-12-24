@@ -18,7 +18,7 @@ type Hal = {
   addListener(e: 'shutter' | 'back', f: () => void): Promise<PluginListenerHandle>
 }
 const hal = registerPlugin<Hal>('Hal')
-const native = Capacitor.isNativePlatform()
+export const native = Capacitor.isNativePlatform()
 
 export const base64 = (b: Blob) => new Promise<string>((ok, no) => {
   const r = new FileReader()
@@ -31,11 +31,18 @@ const fileName = (ext: string) => `HAL_${new Date().toISOString().replace(/\D/g,
 
 /** Save into Pictures/HalCam. Pass the old `uri` to replace that photo instead of adding one. */
 export async function saveToGallery(photo: Blob, uri?: string) {
-  if (!native) return URL.createObjectURL(photo)
+  if (!native) {
+    // on the website the camera runs in a frame, and the page around it collects the prints
+    if (parent !== window) parent.postMessage({ halcam: 'photo', photo }, location.origin)
+    return URL.createObjectURL(photo)
+  }
   return (await hal.save({ data: await base64(photo), name: fileName('jpg'), uri: uri || undefined })).uri
 }
 export const removeFromGallery = (uri: string) => (native && uri ? hal.remove({ uri }) : Promise.resolve())
-export const share = (uri: string, type: string) => (native ? hal.share({ uri, type }) : Promise.resolve())
+export async function share(uri: string, type: string) {
+  if (native) return hal.share({ uri, type })
+  Object.assign(document.createElement('a'), { href: uri, download: fileName('jpg') }).click()
+}
 /** An address the app's own <video> can play. */
 export const playable = (uri: string) => (native ? Capacitor.convertFileSrc(uri) : uri)
 

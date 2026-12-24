@@ -222,7 +222,7 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
       setNote('')
       setRecording(0)
       if (document.hidden) void stopClip() // left the app while it was starting
-    } catch (e) { console.error(e); void camera.light(false); feel('error'); say('COULD NOT RECORD') }
+    } catch (e) { console.error(e); void camera.light(false); feel('error'); say((e as Error).name === 'PhoneOnly' ? 'VIDEO WORKS ON THE PHONE' : 'COULD NOT RECORD') }
     finally { setCount(0); setBusy(false); if (!going) working.current = false }
   }
 

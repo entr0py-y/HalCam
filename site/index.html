@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>HalCam, a pocket digicam for Android</title>
+    <meta name="description" content="HalCam turns an Android phone into a 2003 digicam. Try the real camera in your browser, then download it free." />
+    <meta name="theme-color" content="#ffb6d3" />
+    <meta property="og:title" content="HalCam, a pocket digicam for Android" />
+    <meta property="og:description" content="Try the real camera in your browser, then download it free." />
+    <meta property="og:image" content="https://halcyon.sylk.monster/card.jpg" />
+    <meta property="og:url" content="https://halcyon.sylk.monster/" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="canonical" href="https://halcyon.sylk.monster/" />
+    <link rel="preload" as="image" href="/scenes/iced.webp" fetchpriority="high" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header>
+      <a class="brand" href="/" translate="no"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 2h4.500v20H1zM18.500 2H23v20h-4.500z" fill="currentColor" /><circle cx="12" cy="12" r="5.200" fill="none" stroke="currentColor" stroke-width="3" /></svg>HalCam</a>
+      <nav aria-label="Page"><a href="#films">Films</a><a href="#parts">Parts</a><a href="#install">Install</a></nav>
+    </header>
+
+    <main id="main">
+      <section class="hero">
+        <div class="pitch">
+          <h1>Your phone, but it’s&nbsp;2003.</h1>
+          <div class="get">
+            <a class="button" href="/HalCam.apk" download>Download for Android</a>
+            <p>Free, %APK_SIZE%, needs Android&nbsp;10 or newer.</p>
+          </div>
+        </div>
+
+        <div class="stage" id="stage">
+          <div class="phone">
+            <iframe id="camera" src="/camera.html" title="HalCam, working. Press its buttons to take a photo." allow="camera; accelerometer 'none'; gyroscope 'none'"></iframe>
+            <button class="cover" id="open" type="button"><span>Tap to use the camera</span></button>
+          </div>
+          <button class="close" id="close" type="button">Put the camera down</button>
+          <svg class="strap" viewBox="0 0 90 320" aria-hidden="true">
+            <g id="strap">
+              <path d="M45 0C45 60 45 200 45 262" fill="none" stroke="#3b0b24" stroke-width="2.500" />
+              <circle cx="45" cy="34" r="9" fill="#ff5c9d" /><circle cx="45" cy="52" r="9" fill="#fff" />
+              <g fill="#fff" stroke="#e7a3bf" stroke-width="1"><rect x="33" y="64" width="24" height="24" rx="6" /><rect x="33" y="91" width="24" height="24" rx="6" /><rect x="33" y="118" width="24" height="24" rx="6" /></g>
+              <g class="bead"><text x="45" y="81.500">H</text><text x="45" y="108.500">A</text><text x="45" y="135.500">L</text></g>
+              <circle cx="45" cy="154" r="9" fill="#7ccbff" /><circle cx="45" cy="172" r="9" fill="#fff" /><circle cx="45" cy="190" r="9" fill="#ffe25c" />
+              <path d="M45 208l9.400 20.500 22.300 2.600-16.500 15.300 4.400 22-19.600-11-19.600 11 4.400-22-16.500-15.300 22.300-2.600z" fill="#ff5c9d" stroke="#ff5c9d" stroke-width="9" stroke-linejoin="round" />
+              <path d="M34 240q5-9 12-11" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" />
+            </g>
+          </svg>
+        </div>
+
+        <div class="tray">
+          <p class="hint" id="hint">This is the real app. Press the big round shutter and your photo lands here.</p>
+          <ul id="prints" aria-label="Photos you took" aria-live="polite"></ul>
+          <p class="aim"><button type="button" id="next">Point it at something else</button><button type="button" id="webcam">Use my webcam</button><span id="aimnote" role="status">Photos stay in your browser.</span></p>
+        </div>
+      </section>
+
+      <section class="films" id="films">
+        <h2>Eight films, one iced coffee</h2>
+        <p class="lead">Every film shrinks, recolours and crunches the picture the way an old sensor did. Change your mind later: the original is always kept.</p>
+        <ul>
+          <li class="big"><img src="/films/silver.webp" width="800" height="600" alt="Iced coffee held in front of a denim jacket, cold and bright" loading="lazy" /><h3>Silver</h3><p>A 2002 pocket camera. Icy whites, hard edges.</p></li>
+          <li><img src="/films/vga.webp" width="800" height="600" alt="The same photo, blocky with purple noise" loading="lazy" /><h3>VGA</h3><p>A flip phone. Crunchy, with purple noise.</p></li>
+          <li><img src="/films/pocket.webp" width="800" height="600" alt="The same photo, hazy and warm" loading="lazy" /><h3>Pocket</h3><p>The first smartphones. Hazy and warm.</p></li>
+          <li><img src="/films/tape.webp" width="800" height="600" alt="The same photo with camcorder scan lines" loading="lazy" /><h3>Tape</h3><p>A camcorder, paused. Lines and colour bleed.</p></li>
+          <li><img src="/films/sunburn.webp" width="800" height="600" alt="The same photo in gold and red" loading="lazy" /><h3>Sunburn</h3><p>Gold skies, red shadows.</p></li>
+          <li><img src="/films/lilac.webp" width="800" height="600" alt="The same photo, faded and purple" loading="lazy" /><h3>Lilac</h3><p>A photo you reblogged in 2014.</p></li>
+          <li><img src="/films/bleach.webp" width="800" height="600" alt="The same photo, drained of colour" loading="lazy" /><h3>Bleach</h3><p>Colour drained, darks left in.</p></li>
+          <li><img src="/films/noir.webp" width="800" height="600" alt="The same photo in harsh black and white" loading="lazy" /><h3>Noir</h3><p>Black, white and grain.</p></li>
+        </ul>
+      </section>
+
+      <section class="parts" id="parts">
+        <h2>Names of the parts</h2>
+        <div class="diagram">
+          <img src="/parts.webp" width="1600" height="726" alt="The back of HalCam, with numbers on each control" loading="lazy" />
+          <span style="left: 91.750%; top: 16.500%">1</span><span style="left: 74%; top: 7.500%">2</span><span style="left: 81.500%; top: 35%">3</span><span style="left: 65.500%; top: 68.500%">4</span>
+          <span style="left: 94.600%; top: 82%">5</span><span style="left: 81.500%; top: 68.500%">6</span><span style="left: 40.200%; top: 3.500%">7</span><span style="left: 34%; top: 60%">8</span>
+        </div>
+        <ol>
+          <li><b>Shutter</b> The volume buttons work too.</li>
+          <li><b>Switch</b> Photos, video, or the roll.</li>
+          <li><b>Level</b> Glows green when you’re straight.</li>
+          <li><b>Zoom wheel</b> You can feel it click.</li>
+          <li><b>Film</b> Pick one of the eight.</li>
+          <li><b>Pad</b> Up for flash, down for the timer.</li>
+          <li><b>Quality</b> From Super down to Trash.</li>
+          <li><b>Screen</b> What you see is what you save.</li>
+        </ol>
+      </section>
+
+      <section class="install" id="install">
+        <div>
+          <h2>Put it on your phone</h2>
+          <ol>
+            <li><b>Download HalCam</b> on your Android phone.</li>
+            <li><b>Open the file.</b> Your phone will ask if your browser may install apps, because this one isn’t from the Play Store. Allow it.</li>
+            <li><b>Open HalCam</b> and let it use the camera. Hold your phone sideways.</li>
+          </ol>
+          <a class="button" href="/HalCam.apk" download>Download for Android</a>
+          <figure class="qr">%QR%<figcaption>On a computer? Scan this with your phone.</figcaption></figure>
+        </div>
+        <table>
+          <caption>Specifications</caption>
+          <tbody>
+            <tr><th scope="row">Price</th><td>Free, no ads, no account</td></tr>
+            <tr><th scope="row">Works on</th><td>Android 10 or newer</td></tr>
+            <tr><th scope="row">Photos</th><td>1600&nbsp;×&nbsp;900, up to 1920&nbsp;×&nbsp;1080, or 4:3</td></tr>
+            <tr><th scope="row">Video</th><td>960&nbsp;×&nbsp;540, up to 1440&nbsp;×&nbsp;810, with sound</td></tr>
+            <tr><th scope="row">Quality</th><td>Five steps, on purpose</td></tr>
+            <tr><th scope="row">Date stamp</th><td>Any day you like, 2003 included</td></tr>
+            <tr><th scope="row">Self-timer</th><td>3 or 10 seconds</td></tr>
+            <tr><th scope="row">Internet</th><td>Not needed. Photos stay on your phone</td></tr>
+            <tr><th scope="row">Code</th><td><a href="https://github.com/entr0py-y/HalCam">Open on GitHub</a></td></tr>
+          </tbody>
+        </table>
+      </section>
+    </main>
+
+    <footer>
+      <p>Made by <a href="https://www.sylk.monster">Pushkar</a>. If you like it, <a href="https://github.com/entr0py-y/HalCam">star it on GitHub</a>.</p>
+    </footer>
+    <script type="module" src="/page.ts"></script>
+  </body>
+</html>

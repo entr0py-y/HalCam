@@ -6,6 +6,9 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "site": "vite -c site/vite.config.ts",
+    "site:build": "vite build -c site/vite.config.ts",
+    "site:deploy": "npm run site:build && cd site/dist && vercel link --yes --project halcyon && vercel deploy --prod --yes",
     "apk": "npm run build && cap sync android && cd android && ./gradlew assembleDebug",
     "phone": "npm run build && cap sync android && cd android && ./gradlew installDebug"
   },
@@ -19,9 +22,11 @@
   },
   "devDependencies": {
     "@capacitor/cli": "^9.2.1",
+    "@fontsource/m-plus-rounded-1c": "^5.3.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
+    "qrcode": "^1.5.4",
     "typescript": "^7.1.2",
     "vite": "^8.4.6"
   }

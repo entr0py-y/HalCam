@@ -9,7 +9,7 @@ export class Camera {
   facing: Facing = 'environment'
   lens = 0
   lenses: Lens[] = []
-  private stream?: MediaStream
+  protected stream?: MediaStream
   private opened = false
   private job: Promise<unknown> = Promise.resolve()
 
@@ -38,7 +38,7 @@ export class Camera {
     this.lens = lens
   }
 
-  private async request(facing: Facing, deviceId?: string) {
+  protected async request(facing: Facing, deviceId?: string) {
     const opening = navigator.mediaDevices.getUserMedia({
       audio: false,
       video: {
