@@ -22,3 +22,11 @@ export const lcdWidth = () => {
 
 /** 90 when the notch is on the left, -90 when it is on the right. Old iPhones know it only by this name. */
 export const notchSide = () => ((window as { orientation?: number }).orientation === -90 ? 'right' : 'left')
+
+// Problems go to the phone's own log, which can be read over the cable.
+if (port) {
+  const log = (...what: unknown[]) => void port.postMessage({ name: 'log', args: { text: what.map(x => (x instanceof Error ? `${x.name}: ${x.message} ${x.stack ?? ''}` : String(x))).join(' ') } }).catch(() => {})
+  for (const k of ['warn', 'error'] as const) { const say = console[k]; console[k] = (...a: unknown[]) => { say(...a); log(k, ...a) } }
+  addEventListener('error', e => log('uncaught', e.message, e.filename, e.lineno))
+  addEventListener('unhandledrejection', e => log('unhandled', e.reason))
+}

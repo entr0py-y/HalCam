@@ -75,6 +75,7 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
         feel('iris')
       }, 120) // let the first picture arrive behind it
     } catch (e) {
+      console.error('camera', e)
       const blocked = (e as Error).name === 'NotAllowedError'
       setProblem(blocked ? 'HalCam needs your camera. Allow it, or turn it on in Settings > ' + (ios ? 'HalCam.' : 'Apps > HalCam.') : 'The camera did not open. Close other camera apps and try again.')
     }
@@ -111,13 +112,15 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
   }, [camera, startCamera, stopClip])
 
   useEffect(() => {
-    let id = 0, turn = 0, fresh = false, frameId = 0
+    let id = 0, turn = 0, fresh = false, frameId = 0, heard = 0, odd = false
     // The screen runs faster than the camera, so only draw when a new frame has arrived.
-    const arrived = () => { fresh = true; frameId = camera.video.requestVideoFrameCallback(arrived) }
+    const arrived = () => { fresh = true; heard = performance.now(); frameId = camera.video.requestVideoFrameCallback(arrived) }
     arrived()
     const tick = () => {
       id = requestAnimationFrame(tick)
-      if (!camera.live || !fresh) return
+      // if an iPhone never says so, draw on every other screen refresh instead
+      const guess = ios && performance.now() - heard > 500 && (odd = !odd)
+      if (!camera.live || !(fresh || guess)) return
       fresh = false
       const { mode, settings, panel } = now.current, { video } = camera, w = video.videoWidth, h = video.videoHeight
       const mirror = camera.facing === 'user', screen = view.current?.getContext('2d')

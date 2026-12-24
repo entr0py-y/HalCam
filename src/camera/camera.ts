@@ -59,12 +59,15 @@ export class Camera {
     giveUp.catch(() => {})
     this.opened = true
     this.video.srcObject = this.stream
+    // iPhones may not decode a video that is not on the page
+    if (ios) { this.video.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none'; document.body.append(this.video) }
     await this.video.play()
   }
 
   stop() {
     this.stream?.getTracks().forEach(t => t.stop())
     this.stream = undefined
+    this.video.remove()
     this.cropZoom = 1
   }
 

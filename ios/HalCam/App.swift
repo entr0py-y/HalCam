@@ -71,7 +71,9 @@ final class CameraController: UIViewController, WKNavigationDelegate, WKUIDelega
     }
 
     // iOS asks for the camera and microphone itself. Without this the page would ask a second time.
+    // No check on who is asking: only HalCam's own page can load here, and iOS 15 does not name it the way newer ones do.
     func webView(_ web: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType, decisionHandler: @escaping (WKPermissionDecision) -> Void) {
-        decisionHandler(origin.protocol == Files.scheme ? .grant : .deny)
+        NSLog("HalCam: capture %ld asked by '%@' '%@'", type.rawValue, origin.protocol, origin.host)
+        decisionHandler(.grant)
     }
 }

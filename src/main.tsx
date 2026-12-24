@@ -16,7 +16,8 @@ const fit = () => {
   if (ios) document.documentElement.dataset.notch = notch() ? notchSide() : 'none'
   const s = Math.max(parent === window ? 0.6 : 0.3, Math.min(innerHeight / 363, (innerWidth - notch()) / 760))
   document.documentElement.style.setProperty('--fit', String(s))
-  Object.assign(root.style, { zoom: String(s), width: `${innerWidth / s}px`, height: `${innerHeight / s}px` })
+  // Old iPhones leave text at full size inside `zoom`, so there the whole thing is scaled instead.
+  Object.assign(root.style, ios ? { transform: `scale(${s})`, transformOrigin: '0 0' } : { zoom: String(s) }, { width: `${innerWidth / s}px`, height: `${innerHeight / s}px` })
 }
 fit()
 addEventListener('resize', fit)

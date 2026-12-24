@@ -62,6 +62,7 @@ final class Hal: NSObject, WKScriptMessageHandlerWithReply {
         case "torch": try light(args["on"] as? Bool ?? false)
         case "screenLight": brighten(args["on"] as? Bool ?? false)
         case "buzz": buzzer.play(times: numbers(args["times"]), force: numbers(args["force"]))
+        case "log": NSLog("HalCam: %@", args["text"] as? String ?? "")
         case "openUrl":
             if let url = URL(string: args["url"] as? String ?? ""), url.scheme == "https" { await UIApplication.shared.open(url) }
         default: throw Problem("Unknown: \(name)")
