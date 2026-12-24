@@ -6,7 +6,7 @@ import { develop, stampLayer, thumbnail, toOriginal, type Look } from './engine/
 import { getEngine } from './engine/engine'
 import { QUALITY, qualityOf, RECIPES, recipeOf, tuned } from './engine/recipes'
 import { feel } from './haptics'
-import { catchBack, heldTurn, onVolumeKey, saveToGallery, screenLight } from './native'
+import { catchBack, openLink, REPO, heldTurn, onVolumeKey, saveToGallery, screenLight } from './native'
 import { newId, putShot } from './roll/store'
 import { clockText, fromInput, GRIDS, nextOf, stampText, toInput, type Settings } from './settings'
 import { beep, irisSound, notchSound, shutterSound } from './sound'
@@ -253,6 +253,7 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
     ...(lensNames.length > 1 && facing === 'environment'
       ? [{ name: 'LENS', value: lensNames[settings.lens] ?? lensNames[0], act: () => changeLens() }]
       : []),
+    { name: 'STAR HALCAM', value: 'GITHUB', act: () => openLink(REPO) },
   ]
 
   const live = recording !== null, still = live || busy || count > 0
@@ -274,16 +275,19 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
       set: { label: 'All cameras', off: still, act: openLooks },
     }
   }
+  const toggle = (p: 'menu' | 'looks') => () => setPanel(panel === p ? null : p)
+  // top row, above the viewfinder
   const keys: Key[] = [
     { label: 'QUALITY', icon: 'quality', off: still, act: changeQuality },
-    { label: 'GRID', icon: 'grid', on: settings.grid > 0, off: busy, act: changeGrid },
-    { label: 'FILM', icon: 'looks', on: panel === 'looks', off: still, act: () => setPanel(panel === 'looks' ? null : 'looks') },
-    { label: 'MENU', icon: 'menu', on: panel === 'menu', off: still, act: () => setPanel(panel === 'menu' ? null : 'menu') },
-  ]
-  const corners: (Key | null)[] = [
-    null, null,
-    { label: 'FLIP', icon: 'flip', on: facing === 'user', off: still || !ready, act: () => void startCamera(facing === 'user' ? 'environment' : 'user', settings.lens) },
     { label: settings.wide ? '16:9' : '4:3', icon: 'ratio', off: still, act: () => set({ wide: !settings.wide }) },
+    { label: 'MENU', icon: 'menu', on: panel === 'menu', off: still, act: toggle('menu') },
+  ]
+  // round the pad: GRID above the zoom wheel, FLIP below it, FILM at the bottom right
+  const corners: (Key | null)[] = [
+    { label: 'GRID', icon: 'grid', on: settings.grid > 0, off: busy, act: changeGrid },
+    null,
+    { label: 'FLIP', icon: 'flip', on: facing === 'user', off: still || !ready, act: () => void startCamera(facing === 'user' ? 'environment' : 'user', settings.lens) },
+    { label: 'FILM', icon: 'looks', on: panel === 'looks', off: still, act: toggle('looks') },
   ]
 
   const lcd = (

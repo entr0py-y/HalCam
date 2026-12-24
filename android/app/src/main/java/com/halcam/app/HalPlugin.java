@@ -259,6 +259,18 @@ public class HalPlugin extends Plugin {
         call.resolve(result);
     }
 
+    @PluginMethod
+    public void openUrl(PluginCall call) {
+        try {
+            Intent view = new Intent(Intent.ACTION_VIEW, Uri.parse(call.getString("url", "")));
+            view.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getActivity().startActivity(view);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("Could not open the link", e);
+        }
+    }
+
     /** Runs the vibration motor. The patterns live in src/haptics.ts. */
     @PluginMethod
     public void buzz(PluginCall call) {

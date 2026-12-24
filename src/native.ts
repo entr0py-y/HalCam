@@ -12,6 +12,7 @@ type Hal = {
   videoCancel(): Promise<void>
   screenLight(o: { on: boolean }): Promise<void>
   buzz(o: { times: number[]; force: number[] }): Promise<void>
+  openUrl(o: { url: string }): Promise<void>
   lenses(): Promise<{ lenses: { id: string; mm: number }[] }>
   catchBack(o: { on: boolean }): Promise<void>
   addListener(e: 'shutter' | 'back', f: () => void): Promise<PluginListenerHandle>
@@ -57,6 +58,9 @@ export const video = {
   finish: async () => (native ? (await hal.videoFinish({ name: fileName('mp4') })).uri : ''),
   cancel: async () => { if (native) await hal.videoCancel() },
 }
+export const REPO = 'https://github.com/entr0py-y/HalCam'
+/** Opens in the phone's browser. */
+export const openLink = (url: string) => (native ? hal.openUrl({ url }) : Promise.resolve(window.open(url, '_blank')))
 export const buzz = (times: number[], force: number[]) => { if (native) void hal.buzz({ times, force }).catch(() => {}) }
 export const screenLight = (on: boolean) => (native ? hal.screenLight({ on }) : Promise.resolve())
 
