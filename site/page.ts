@@ -35,7 +35,7 @@ addEventListener('message', e => {
 // The camera sleeps until someone wakes it, so nobody is asked for theirs without tapping.
 const phoneSized = matchMedia('(max-width: 760px), (max-height: 480px) and (pointer: coarse)')
 let awake = false
-const wake = () => { awake = true; $('opentext').textContent = 'Pick it up'; $('hint').textContent = 'Awake! Smash the big shiny button and your pic falls out here.' }
+const wake = () => { awake = true; $('open').ariaLabel = 'Pick the camera up'; $('hint').textContent = 'Awake! Smash the big shiny button and your pic falls out here.' }
 $('webcam').onclick = () => {
   wake()
   // the back camera on a phone or tablet, the one facing you on a laptop

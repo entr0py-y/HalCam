@@ -132,8 +132,8 @@ footer { padding-block: 40px calc(40px + env(safe-area-inset-bottom)); font-size
 
 /* Buttons this small can't be pressed, so on a phone the camera opens to fill the screen, turned sideways. */
 @media (max-width: 760px), (max-height: 480px) and (pointer: coarse) {
-  .cover { display: grid; place-items: end center; position: absolute; inset: 0; padding: 0 0 8%; border: 0; background: none; cursor: pointer; font: 800 1rem 'M PLUS Rounded 1c', sans-serif; color: #fff }
-  .cover span { padding: 9px 18px; border-radius: 22px; background: var(--ink) }
+  /* the whole camera is one big invisible button, until it is picked up */
+  .cover { display: block; position: absolute; inset: 0; border: 0; background: none; cursor: pointer }
   .open .cover { display: none }
   .open { position: fixed; inset: 0; z-index: 20; background: var(--pink) }
   .open .strap { display: none }
