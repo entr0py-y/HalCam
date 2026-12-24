@@ -12,7 +12,7 @@ const stand_ins: Record<string, string> = { './camera/camera': here('./demo/came
 const apk = here('./static/HalCam.apk')
 const fill = async (html: string) => html
   .replaceAll('%APK_SIZE%', existsSync(apk) ? `${Math.round(statSync(apk).size / 1e6)}&nbsp;MB` : 'small')
-  .replace('%QR%', (await QRCode.toString('https://halcyon.sylk.monster', { type: 'svg', margin: 0, color: { dark: '#3b0b24', light: '#ffffff' } })).replace('<svg', '<svg role="img" aria-label="QR code for halcyon.sylk.monster"'))
+  .replace('%QR%', (await QRCode.toString('https://halcam.sylk.monster', { type: 'svg', margin: 0, color: { dark: '#3b0b24', light: '#ffffff' } })).replace('<svg', '<svg role="img" aria-label="QR code for halcam.sylk.monster"'))
 
 export default defineConfig({
   root: here('.'),

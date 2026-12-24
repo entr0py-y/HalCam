@@ -1,5 +1,7 @@
 # HalCam
 
+**[Play with it and download it at halcam.sylk.monster](https://halcam.sylk.monster)**
+
 An Android camera app that turns your phone into a 2000s digicam. Pick a film, press the shutter, and the photo comes out finished.
 
 - Eight looks: SILVER, VGA, POCKET, TAPE, SUNBURN, LILAC, BLEACH and NOIR, live in the viewfinder
