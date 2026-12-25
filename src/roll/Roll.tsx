@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { develop, thumbnail, toOriginal, type Look } from '../engine/develop'
 import { recipeOf } from '../engine/films'
+import { FRAMES } from '../engine/frames'
 import { qualityOf, QUALITY, RECIPES } from '../engine/recipes'
 import { feel } from '../haptics'
 import { ios } from '../ios'
@@ -70,7 +71,18 @@ export function Roll({ onMode, films }: { onMode: (m: Mode) => void; films: stri
     const next = { ...draft, ...patch }
     setDraft(next); wanted.current = next; void render(shot.id)
   }
+  // A frame has the date written in it, so it brings one along, and takes it away again.
+  const lent = useRef(false)
+  const anyDate = () => lastDate.current ?? shot?.at ?? Date.now()
+  const changeFrame = () => {
+    if (!draft) return
+    const frame = ((draft.frame ?? 0) + 1) % FRAMES.length, patch: Partial<Look> = { frame }
+    if (frame === 1 && draft.date === null) { patch.date = anyDate(); lent.current = true }
+    if (!frame && lent.current) { patch.date = null; lent.current = false }
+    change(patch)
+  }
   const edit = async (s: Photo) => {
+    lent.current = false
     const b = await readFile(s.id, 'original')
     if (!b) return say('ORIGINAL IS MISSING')
     original.current = await createImageBitmap(b)
@@ -195,7 +207,7 @@ export function Roll({ onMode, films }: { onMode: (m: Mode) => void; films: stri
   if (draft) keys = [
     { label: 'SAVE', icon: 'check', off: busy, act: () => void save() },
     { label: 'CANCEL', icon: 'cross', off: busy, act: closeEdit },
-    { label: 'DATE', icon: 'date', on: draft.date !== null, act: () => change({ date: draft.date === null ? lastDate.current ?? shot?.at ?? Date.now() : null }) },
+    { label: 'DATE', icon: 'date', on: draft.date !== null, act: () => { lent.current = false; change({ date: draft.date === null ? anyDate() : null }) } },
     { label: (draft.ratio ?? 4 / 3) > 1.5 ? '16:9' : '4:3', icon: 'ratio', act: () => change({ ratio: (draft.ratio ?? 4 / 3) > 1.5 ? 4 / 3 : 16 / 9 }) },
   ]
   else if (picked) {
@@ -222,6 +234,8 @@ export function Roll({ onMode, films }: { onMode: (m: Mode) => void; films: stri
   }
 
   const date = shot && (shot.kind === 'photo' ? shot.look.date : null)
+  // a framed picture has its own writing in the corners
+  const plain = shot && !draft && !(shot.kind === 'photo' ? shot.look.frame : shot.frame)
   const lcd = (
     <>
       {shots && !shot && <div className="page problem"><p>No photos yet. Take one, or tap ADD to use one from your gallery.</p></div>}
@@ -237,12 +251,12 @@ export function Roll({ onMode, films }: { onMode: (m: Mode) => void; films: stri
       {!grid && (
         <div className="osd">
           <div>
-            <span>{shot && !draft && <><Icon name={shot.kind} />{shot.kind === 'video' ? clockText(shot.seconds) : qualityOf(shot.look.quality).name}</>}</span>
-            <span>{shot && !draft && `${index + 1}/${list.length}`}</span>
+            <span>{plain && <><Icon name={shot.kind} />{shot.kind === 'video' ? clockText(shot.seconds) : qualityOf(shot.look.quality).name}</>}</span>
+            <span>{plain && `${index + 1}/${list.length}`}</span>
           </div>
           {shot?.kind === 'video' && !playing && <button className="big" aria-label="Play" onClick={open}><Icon name="play" /></button>}
           <div>
-            <span role="status">{note || (busy && draft ? 'SAVING' : binned.length ? `${binned.length} IN THE BIN` : shot && !draft && !date && shot.kind === 'photo' ? recipeOf(shot.look.camera).name : '')}</span>
+            <span role="status">{note || (busy && draft ? 'SAVING' : binned.length ? `${binned.length} IN THE BIN` : plain && !date && shot.kind === 'photo' ? recipeOf(shot.look.camera).name : '')}</span>
           </div>
         </div>
       )}
@@ -253,11 +267,11 @@ export function Roll({ onMode, films }: { onMode: (m: Mode) => void; films: stri
   return (
     <Body mode="play" onMode={m => { if (m !== 'play') onMode(m) }} locked={busy || !!draft} lcd={lcd} keys={keys} corners={corners} pad={pad}
       shutter={{ label: 'Back to the camera', act: () => onMode('photo'), off: busy, look: 'photo' }}
-      panel={draft && <Editor films={films} look={draft} change={change} date={draft.date ?? lastDate.current ?? shot?.at ?? Date.now()} />} />
+      panel={draft && <Editor films={films} look={draft} change={change} frame={changeFrame} date={draft.date ?? lastDate.current ?? shot?.at ?? Date.now()} />} />
   )
 }
 
-function Editor({ films, look, change, date }: { films: string[]; look: Look; change: (p: Partial<Look>) => void; date: number }) {
+function Editor({ films, look, change, frame, date }: { films: string[]; look: Look; change: (p: Partial<Look>) => void; frame: () => void; date: number }) {
   const day = useRef<HTMLInputElement>(null)
   const [first] = useState(look.camera) // may be a home-made film that is gone from the list since
   const all = [...RECIPES, ...[...new Set([...films, first])].filter(id => !RECIPES.some(r => r.id === id)).map(recipeOf)]
@@ -269,7 +283,10 @@ function Editor({ films, look, change, date }: { films: string[]; look: Look; ch
       </div>
       <label className="slide"><span>STRENGTH</span><output>{Math.round(look.strength * 100)}</output><input type="range" min={0} max={100} value={Math.round(look.strength * 100)} onChange={e => change({ strength: +e.target.value / 100 })} /></label>
       <label className="slide"><span>QUALITY</span><output>{qualityOf(look.quality).name}</output><input type="range" min={1} max={QUALITY.length} value={look.quality} onChange={e => change({ quality: +e.target.value })} /></label>
-      {look.date !== null && <button className="pill lcdtext" aria-label="Change the date" onClick={() => openPicker(day.current)}>{stampText(date)}</button>}
+      <div className="two">
+        <button className="pill lcdtext" aria-label={`Frame: ${FRAMES[look.frame ?? 0]}. Change it`} onClick={frame}><small>FRAME</small> {FRAMES[look.frame ?? 0]}</button>
+        {look.date !== null && <button className="pill lcdtext" aria-label="Change the date" onClick={() => openPicker(day.current)}>{stampText(date)}</button>}
+      </div>
       <input ref={day} className="ghost" type="date" tabIndex={-1} aria-label="Date on the photo" value={toInput(date)} onChange={e => e.target.value && change({ date: fromInput(e.target.value, date) })} />
     </div>
   )

@@ -1,7 +1,7 @@
 import type { Look } from '../engine/develop'
 
 /** `uri` is the copy in the phone's gallery, empty until it has been saved there. */
-export type Shot = { id: string; at: number; uri: string; thumb: Blob } & ({ kind: 'photo'; look: Look } | { kind: 'video'; seconds: number })
+export type Shot = { id: string; at: number; uri: string; thumb: Blob } & ({ kind: 'photo'; look: Look } | { kind: 'video'; frame?: number; seconds: number })
 export type Photo = Extract<Shot, { kind: 'photo' }>
 
 let opening: Promise<IDBDatabase> | undefined

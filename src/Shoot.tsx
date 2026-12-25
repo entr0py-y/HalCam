@@ -7,6 +7,7 @@ import type { Pen, Sheet } from './engine/canvas'
 import { addShot, develop, SHOTS, stampLayer, thumbnail, toOriginal, type Look } from './engine/develop'
 import { toJpeg } from './engine/encode'
 import { getEngine } from './engine/engine'
+import { camcorderLayer, CAMCORDER, FRAMES } from './engine/frames'
 import { FILMS_MAX, fromCode, KNOBS, mix, recipeOf, toCode, type Film } from './engine/films'
 import { QUALITY, qualityOf, RECIPES, tuned } from './engine/recipes'
 import { feel } from './haptics'
@@ -60,7 +61,7 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
   const [film] = useState(() => document.createElement('canvas')) // what a video records
   const working = useRef(false)
   const cancelTimer = useRef(false)
-  const clip = useRef<{ stamp: Sheet | null; thumb: Blob | null } | null>(null)
+  const clip = useRef<{ stamp: Sheet | null; thumb: Blob | null; /** Draws the camcorder's writing for this second */ writing: ((seconds: number) => Sheet) | null } | null>(null)
 
   const films = useMemo(() => [...RECIPES, ...settings.films.map(recipeOf)], [settings.films])
   const own = settings.films.includes(settings.camera)
@@ -104,7 +105,7 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
     void camera.light(false)
     try {
       const { uri, seconds } = await recorder.stop()
-      await putShot({ id: newId(), at: Date.now(), kind: 'video', uri, seconds, thumb: c.thumb ?? new Blob() })
+      await putShot({ id: newId(), at: Date.now(), kind: 'video', uri, seconds, thumb: c.thumb ?? new Blob(), frame: c.writing ? CAMCORDER : 0 })
       setNote('')
       feel('stop')
       if (recorder.silent) say('NO SOUND. ALLOW THE MIC', 4000)
@@ -158,11 +159,13 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
         if ((film.width !== W || film.height !== H) && !clip.current) { film.width = W; film.height = H }
         const f = film.getContext('2d', { alpha: false })!
         engine.draw(f, r, w, h, { maxWidth: film.width * 0.75, ratio, zoom: camera.cropZoom, ev, stamp: clip.current?.stamp })
-        recorder.frame(film)
         screen.save()
         if (mirror) { screen.translate(screen.canvas.width, 0); screen.scale(-1, 1) }
         screen.drawImage(film, 0, 0, screen.canvas.width, screen.canvas.height)
         screen.restore()
+        // the screen has its own writing in the same corners, so this only goes in the video
+        if (clip.current?.writing) f.drawImage(clip.current.writing(recorder.seconds), 0, 0, film.width, film.height)
+        recorder.frame(film)
       } catch (e) { setProblem((e as Error).message); cancelAnimationFrame(id) }
     }
     tick()
@@ -205,10 +208,10 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
 
   const takePhoto = async () => {
     working.current = true; cancelTimer.current = false
-    const { sound, printDate, strip, quality } = settings
+    const { sound, printDate, strip, quality, frame: around } = settings
     let sheet: Pen | null = null
     try {
-      const look: Look = { camera: settings.camera, strength: 1, quality, date: printDate || strip ? cameraTime() : null, turn: 0, ratio, ev: digital.current, strip }
+      const look: Look = { camera: settings.camera, strength: 1, quality, date: printDate || strip || around ? cameraTime() : null, turn: 0, ratio, ev: digital.current, strip, frame: around }
       let frame: ImageBitmap | undefined
       for (let i = 0; i < (strip ? SHOTS : 1); i++) {
         if (strip) setNote(`SHOT ${i + 1} OF ${SHOTS}`)
@@ -235,7 +238,7 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
       // Show the result for a moment, like a digicam does. The next shot can interrupt it.
       const url = URL.createObjectURL(photo)
       setReview(url)
-      setTimeout(() => { setReview(r => (r === url ? null : r)); URL.revokeObjectURL(url) }, strip ? 2500 : 1000)
+      setTimeout(() => { setReview(r => (r === url ? null : r)); URL.revokeObjectURL(url) }, strip ? 2500 : around ? 1800 : 1000)
     } catch (e) { console.error(e); feel('error'); say('NOT SAVED. TRY AGAIN') }
     finally { setCount(0); setBusy(false); working.current = false; if (sheet) sheet.canvas.width = 0 }
   }
@@ -252,11 +255,12 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
       if (settings.flash) await camera.light(true)
       setNote('STARTING')
       const turn = photoTurn(camera.facing)
-      const stamp = settings.printDate ? stampLayer(true, ratio, turn, new Date(cameraTime()), Math.min(film.width * 0.75, tuned(recipe, settings.quality).width)) : null
+      const taped = settings.frame & CAMCORDER, began = cameraTime()
+      const stamp = settings.printDate && !taped ? stampLayer(true, ratio, turn, new Date(cameraTime()), Math.min(film.width * 0.75, tuned(recipe, settings.quality).width)) : null
       const still = await createImageBitmap(film), thumb = await thumbnail(still, turn)
       still.close()
       await recorder.start(clipSize, turn)
-      clip.current = { stamp, thumb }
+      clip.current = { stamp, thumb, writing: taped ? camcorderLayer(film.width, film.height, turn, { film: recipe.name, quality: qualityOf(settings.quality).name, date: began }) : null }
       going = true
       setNote('')
       setRecording(0)
@@ -352,6 +356,13 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
 
   const changeQuality = () => set({ quality: (settings.quality % QUALITY.length) + 1 })
   const changeGrid = () => set({ grid: (settings.grid + 1) % GRIDS.length })
+  // a border would change the shape of a video, so there it is only the camcorder, on or off
+  const framed = mode === 'video' ? settings.frame & CAMCORDER : settings.frame
+  const changeFrame = () => {
+    const to = mode === 'video' ? settings.frame ^ CAMCORDER : (settings.frame + 1) % FRAMES.length
+    set({ frame: to })
+    if (!panel) say(`FRAME: ${FRAMES[mode === 'video' ? to & CAMCORDER : to]}`, 1500)
+  }
   const changeTimer = () => set({ timer: nextOf([0, 3, 10] as const, settings.timer) })
   const changeLens = () => { const lens = (settings.lens + 1) % lensNames.length; set({ lens }); void startCamera('environment', lens) }
   const rows: { name: string; value: string; act: () => void }[] = [
@@ -359,6 +370,7 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
     { name: 'BRIGHTNESS', value: evText(ev), act: () => brighten(ev >= 2 ? -2 : Math.min(2, third(ev + 2 / 3))) },
     { name: 'GRID', value: GRIDS[settings.grid].name, act: () => changeGrid() },
     { name: 'PICTURE SHAPE', value: settings.wide ? '16:9' : '4:3', act: () => set({ wide: !settings.wide }) },
+    { name: 'FRAME', value: FRAMES[framed], act: () => changeFrame() },
     { name: 'TIMER', value: settings.timer ? `${settings.timer} SEC` : 'OFF', act: () => changeTimer() },
     { name: 'DATE STAMP', value: settings.printDate ? 'ON' : 'OFF', act: () => set({ printDate: !settings.printDate }) },
     { name: 'CLOCK', value: stampText(cameraTime()), act: () => openPicker(clockInput.current) },
@@ -402,6 +414,7 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
   ] : [
     { label: 'QUALITY', icon: 'quality', off: still, act: changeQuality },
     { label: settings.wide ? '16:9' : '4:3', icon: 'ratio', off: still, act: () => set({ wide: !settings.wide }) },
+    { label: 'FRAME', icon: 'frame', on: framed > 0, off: still, act: changeFrame },
     { label: 'MENU', icon: 'menu', on: panel === 'menu', off: still, act: toggle('menu') },
   ]
   // round the pad: GRID above the zoom wheel, FLIP below it, FILM at the bottom right
@@ -433,7 +446,7 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
       )}
       <Iris open={iris} />
       {review && !panel && <img className="review" src={review} alt="Photo just taken" />}
-      {!panel && !problem && (
+      {!panel && !problem && !(review && framed > 0) && (
         <div className="osd">
           <div>
             <span>{live ? <span className="rec">REC {clockText(recording)}</span> : <><Icon name={mode} />{qualityOf(settings.quality).name}</>}</span>
@@ -441,6 +454,7 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
               {zoom > 1.01 && `${zoom.toFixed(1)}X`}
               {Math.abs(ev) > 0.1 && <><Icon name="sun" />{evText(ev)}</>}
               {settings.strip && mode === 'photo' && <Icon name="strip" />}
+              {framed > 0 && <Icon name="frame" />}
               {settings.timer > 0 && !live && <><Icon name="timer" />{settings.timer}</>}
               {settings.flash && <Icon name="flash" />}
               {battery !== null && <i className="battery" aria-label={`Battery ${Math.round(battery * 100)}%`}><b style={{ width: `${Math.max(8, battery * 100)}%` }} /></i>}
@@ -451,7 +465,7 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
             {note || !ready
               ? <span role="status">{note || camera.waiting}</span>
               : !review && <button className="name" disabled={still || !!making} onClick={openLooks}>{recipe.name}</button>}
-            {settings.printDate && !review && <span className="date">{stampText(cameraTime())}</span>}
+            {(settings.printDate || framed > 0) && !review && <span className="date">{stampText(cameraTime())}</span>}
           </div>
         </div>
       )}

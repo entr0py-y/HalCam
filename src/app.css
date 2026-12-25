@@ -182,9 +182,9 @@ button:disabled { color: #6f7377 }
 .choices { max-height: 146px; overflow: hidden auto; padding: 1px; margin: -1px; scrollbar-width: none }
 .choices .pill { min-height: 40px; padding: 0; font: 17px var(--lcd-font) }
 /* making a film: seven sliders, one line each */
-.maker .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
-.maker small { font: 11px var(--print); opacity: .75 }
-.maker .two .pill { min-height: 40px; white-space: nowrap }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
+.two small { font: 11px var(--print); opacity: .75 }
+.two .pill { min-height: 40px; white-space: nowrap }
 .dial { display: grid; grid-template-columns: 92px 1fr 28px; align-items: center; gap: 9px; font-size: 11px }
 .dial output { font: 17px var(--lcd-font); text-align: right }
 .dial[data-off='true'] { opacity: .45 }

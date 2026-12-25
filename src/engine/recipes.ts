@@ -24,6 +24,8 @@ export type Recipe = {
   scanlines?: number
   /** Bright lines down the picture from lamps and the sun, like a CCD sensor that spills over */
   smear?: number
+  /** Red and blue slide apart, like behind a cheap plastic lens. Share of the short side */
+  fringe?: number
   /** Real JPEG quality used when saving */
   jpeg: number
 }
@@ -81,6 +83,27 @@ export const RECIPES: Recipe[] = [
     sat: 1, contrast: 1, pivot: 0.5, lift: 0, vignette: 0.3,
     curve: [flat, flat, flat],
     noise: 0.05, monoNoise: true, jpeg: 0.74,
+  },
+  // Codes of home-made films count down this list, so new ones only ever go at the end.
+  {
+    id: 'blush', name: 'BLUSH', family: 'digicam', width: 600,
+    sat: 1.08, contrast: 1.16, pivot: 0.42, lift: 0.02,
+    curve: [[0.02, 0.28, 0.67, 0.96, 1], [0.005, 0.22, 0.54, 0.87, 0.99], [0, 0.19, 0.53, 0.89, 1]],
+    noise: 0.05, sharpen: 0.9, jpeg: 0.6, smear: 0.5, fringe: 0.004,
+    bloom: { amount: 0.5, radius: 0.03, threshold: 0.68, tint: [1, 0.9, 0.96] },
+  },
+  {
+    id: 'ice', name: 'ICE', family: 'digicam', width: 900,
+    sat: 1, contrast: 1, pivot: 0.5, lift: 0,
+    curve: [[0.02, 0.28, 0.65, 0.91, 1], [0.03, 0.35, 0.735, 0.955, 1], [0.03, 0.33, 0.71, 0.945, 1]],
+    noise: 0.012, sharpen: 1, jpeg: 0.76, smear: 0.4,
+    bloom: { amount: 0.4, radius: 0.03, threshold: 0.74, tint: [0.95, 1, 1] },
+  },
+  {
+    id: 'copper', name: 'COPPER', family: 'digicam', width: 960,
+    sat: 1.3, contrast: 1.06, pivot: 0.5, lift: 0.01,
+    curve: [[0.08, 0.38, 0.66, 0.85, 0.97], [0.045, 0.33, 0.645, 0.86, 0.985], [0.01, 0.25, 0.61, 0.89, 1]],
+    noise: 0.018, sharpen: 1.2, jpeg: 0.78, smear: 0.3,
   },
 ]
 

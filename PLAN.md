@@ -37,8 +37,11 @@ Eight to start. The names are ours: real brand names (Canon, Nokia, iPhone) risk
 | Mood | LILAC | Faded purple reblog | "2014" |
 | Mood | BLEACH | Cold, metallic, drained | "Bleach Bypass" |
 | Mood | NOIR | Crushed, grainy black and white | "B&W Clamped" |
+| Digicam | BLUSH | Flip phone selfie: hot pink skin, deep blacks, coloured edges | A Kapi Cam reel, December 2026 |
+| Digicam | ICE | Bright, teal whites, grey hair | The same reel |
+| Digicam | COPPER | Brown shadows, cool highlights | The same reel |
 
-First versions of all eight already run in [design/looks.py](design/looks.py), with results in [design/looks](design/looks). They are starting points to tune, not final.
+First versions of the first eight already run in [design/looks.py](design/looks.py), with results in [design/looks](design/looks). They are starting points to tune, not final.
 
 Each camera is a small recipe that runs in this order:
 
@@ -128,6 +131,7 @@ lab.html      renders all eight cameras on one photo, for tuning
 - At 16:9, photos are 1600 x 900, or 1920 x 1080 at FINE and SUPER. Videos are 960 x 540, or 1440 x 810.
 - Video uses WebCodecs, not MediaRecorder, which dropped the start of clips while Android's encoder woke up (`src/camera/recorder.ts`).
 - A home-made film's id is its own code (`src/engine/films.ts`), so old photos can be redone after the film is changed or deleted. Keep the order of `RECIPES`: codes point into it.
+- FRAME is one number (`src/engine/frames.ts`): 1 is the camcorder's writing, 2 the border. It is drawn on the finished picture, so it stays sharp on every film. Videos only get the writing.
 - Brightness goes to the camera where it can take it, and to the engine where it can't, as on iPhones. The part the engine did is saved with the photo as `ev`.
 - Originals live inside the app. Uninstalling HalCam deletes them, but not the photos in the gallery.
 - JPEG encoding must stay in the worker (`src/engine/encode.ts`). On the main thread it takes 4 seconds when the screen is still.

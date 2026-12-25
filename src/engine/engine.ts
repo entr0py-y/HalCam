@@ -61,10 +61,11 @@ precision highp float; in vec2 uv; out vec4 o; uniform sampler2D t; uniform vec2
 void main(){ vec3 a=vec3(0); float w=0.; for(int i=-10;i<=10;i++){ float f=float(i),k=exp(-f*f/(2.*sigma*sigma)); a+=texture(t,uv+dir*f).rgb*k; w+=k; } o=vec4(a/w,1); }`
 
 const FINISH = `#version 300 es
-precision highp float; in vec2 uv; out vec4 o; uniform sampler2D t,b,s; uniform vec2 size; uniform float sharp,bloom,scan,smear;
+precision highp float; in vec2 uv; out vec4 o; uniform sampler2D t,b,s; uniform vec2 size,fringe; uniform float sharp,bloom,scan,smear;
+vec3 at(vec2 u){ vec3 c=texture(t,u).rgb; if(fringe.x>0.){ c.r=texture(t,u-fringe).r; c.b=texture(t,u+fringe).b; } return c; }
 void main(){
-  vec3 a=texture(t,uv).rgb;
-  if(sharp>0.){ vec2 r=1.2*max(min(size.x,size.y)/480.,1.)/size; vec3 n=(texture(t,uv+vec2(r.x,0)).rgb+texture(t,uv-vec2(r.x,0)).rgb+texture(t,uv+vec2(0,r.y)).rgb+texture(t,uv-vec2(0,r.y)).rgb)*.25; a=clamp(a+(a-n)*sharp,0.,1.); }
+  vec3 a=at(uv);
+  if(sharp>0.){ vec2 r=1.2*max(min(size.x,size.y)/480.,1.)/size; vec3 n=(at(uv+vec2(r.x,0))+at(uv-vec2(r.x,0))+at(uv+vec2(0,r.y))+at(uv-vec2(0,r.y)))*.25; a=clamp(a+(a-n)*sharp,0.,1.); }
   if(bloom>0.) a=1.-(1.-a)*(1.-clamp(texture(b,uv).rgb*bloom,0.,1.));
   if(smear>0.) a=1.-(1.-a)*(1.-texture(s,vec2(uv.x,.5)).rgb*smear);
   if(scan>0.&&mod(floor(uv.y*min(size.y,size.x>size.y?480.:640.)),2.)<1.) a*=1.-scan;
@@ -166,6 +167,8 @@ export class Engine {
     gl.uniform1i(e('b'), 1); gl.uniform1i(e('s'), 3)
     gl.uniform1f(e('smear'), (r.smear ?? 0) * strength)
     gl.uniform2f(e('size'), w, h)
+    const apart = (r.fringe ?? 0) * strength * Math.min(w, h) * 0.707 // slanted, so it shows whichever way up the phone is
+    gl.uniform2f(e('fringe'), apart / w, apart / h)
     gl.uniform1f(e('sharp'), (r.sharpen ?? 0) * strength); gl.uniform1f(e('bloom'), (r.bloom?.amount ?? 0) * strength); gl.uniform1f(e('scan'), (r.scanlines ?? 0) * strength)
     this.tri()
     out.drawImage(this.canvas, 0, this.canvas.height - h, w, h, 0, 0, out.canvas.width, out.canvas.height)

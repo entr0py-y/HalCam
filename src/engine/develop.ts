@@ -1,8 +1,9 @@
 import { ios } from '../ios'
-import { canvas, type Pen, type Sheet } from './canvas'
+import { canvas, turned, type Pen, type Sheet } from './canvas'
 import { toJpeg } from './encode'
 import { getEngine, type Source } from './engine'
 import { recipeOf } from './films'
+import { border, camcorder, CAMCORDER, BORDER, ORANGE } from './frames'
 import { qualityOf, tuned } from './recipes'
 import { stampText } from '../settings'
 
@@ -10,12 +11,14 @@ import { stampText } from '../settings'
 export type Turn = 0 | 90 | -90
 
 /** Everything needed to make the photo again from its original. */
-export type Look = { camera: string; strength: number; quality: number; date: number | null; turn: Turn; /** Long over short side, 4/3 if missing */ ratio?: number; /** Brightness in stops */ ev?: number; /** The original is four shots, made into a photobooth strip */ strip?: boolean }
+export type Look = { camera: string; strength: number; quality: number; date: number | null; turn: Turn; /** Long over short side, 4/3 if missing */ ratio?: number; /** Brightness in stops */ ev?: number; /** The original is four shots, made into a photobooth strip */ strip?: boolean; /** What is drawn on and around it, see frames.ts */ frame?: number }
 
 /** Turn an original into a finished photo: recipe, real low-quality JPEG, enlarge. */
 export async function develop(src: Source, w: number, h: number, look: Look) {
   if (look.strip) return developStrip(src, w, h, look)
-  return toJpeg((await picture(src, w, h, look, qualityOf(look.quality).out)).canvas, 0.92)
+  let c = await picture(src, w, h, look, qualityOf(look.quality).out)
+  if ((look.frame ?? 0) & BORDER) c = border(c, { date: look.date, words: [recipeOf(look.camera).name, qualityOf(look.quality).name, (look.ratio ?? 4 / 3) > 1.5 ? '16:9' : '4:3'] })
+  return toJpeg(c.canvas, 0.92)
 }
 
 /** `size` is the short side of the picture if it were 4:3. */
@@ -24,13 +27,14 @@ async function picture(src: Source, w: number, h: number, look: Look, size: numb
   const shape = (short: number) => { const long = Math.round((short * 4) / 3), other = Math.round(long / ratio); return wide ? [long, other] : [other, long] }
   const small = canvas(...(shape(r.width) as [number, number])), [W, H] = shape(size)
   engine.load(src)
-  engine.draw(small, r, w, h, { strength: look.strength, ev: look.ev, ratio, stamp: look.date === null ? null : stampLayer(wide, ratio, look.turn, new Date(look.date), r.width) })
+  engine.draw(small, r, w, h, { strength: look.strength, ev: look.ev, ratio, stamp: look.date === null || look.frame ? null : stampLayer(wide, ratio, look.turn, new Date(look.date), r.width) })
   const crushed = await createImageBitmap(await toJpeg(small.canvas, r.jpeg))
 
   const out = look.turn ? canvas(H, W) : canvas(W, H)
   out.imageSmoothingQuality = 'high'
   turned(out, look.turn, () => out.drawImage(crushed, -W / 2, -H / 2, W, H))
   crushed.close()
+  if ((look.frame ?? 0) & CAMCORDER) camcorder(out, out.canvas.width, out.canvas.height, { date: look.date, film: recipeOf(look.camera).name, quality: qualityOf(look.quality).name })
   return out
 }
 
@@ -49,7 +53,7 @@ export function addShot(sheet: Pen | null, i: number, src: ImageBitmap): Pen {
 
 /** Four pictures down a slip of paper, with the date under them instead of in them. */
 async function developStrip(sheet: Source, w: number, h: number, look: Look) {
-  const tall = h / SHOTS, edge = 44, gap = 24, foot = 118
+  const tall = h / SHOTS, edge = 44, gap = 24, foot = 118, dark = (look.frame ?? 0) & BORDER // the border turns the paper black
   let paper: Pen | undefined, W = 0, H = 0
   for (let i = 0; i < SHOTS; i++) {
     const one = canvas(w, tall)
@@ -59,24 +63,16 @@ async function developStrip(sheet: Source, w: number, h: number, look: Look) {
     if (!paper) {
       W = shot.canvas.width; H = shot.canvas.height
       paper = canvas(W + edge * 2, edge + SHOTS * (H + gap) - gap + foot)
-      paper.fillStyle = '#f6f3ea'; paper.fillRect(0, 0, paper.canvas.width, paper.canvas.height)
+      paper.fillStyle = dark ? '#070504' : '#f6f3ea'; paper.fillRect(0, 0, paper.canvas.width, paper.canvas.height)
     }
     paper.drawImage(shot.canvas, edge, edge + i * (H + gap))
     shot.canvas.width = 0
   }
   const line = paper!.canvas.height - foot / 2 + 4
-  paper!.fillStyle = '#2b2623'; paper!.textBaseline = 'middle'
+  paper!.fillStyle = dark ? ORANGE : '#2b2623'; paper!.textBaseline = 'middle'
   paper!.font = "24px Michroma, sans-serif"; paper!.textAlign = 'right'; paper!.fillText('HalCam', edge + W, line)
   if (look.date !== null) { paper!.font = "46px DotGothic16, monospace"; paper!.textAlign = 'left'; paper!.fillText(stampText(look.date), edge, line) }
   return toJpeg(paper!.canvas, 0.92)
-}
-
-function turned(c: Pen, turn: number, paint: () => void) {
-  c.save()
-  c.translate(c.canvas.width / 2, c.canvas.height / 2)
-  c.rotate((turn * Math.PI) / 180)
-  paint()
-  c.restore()
 }
 
 /** Any picture trimmed to 4:3 (or 3:4 if tall), kept to redo the look later. */

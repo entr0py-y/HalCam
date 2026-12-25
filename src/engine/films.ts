@@ -1,6 +1,6 @@
 import { RECIPES, type Recipe } from './recipes'
 
-// A film someone made: one of the eight, pushed around with seven sliders. The whole thing fits in a short code,
+// A film someone made: one of the built-in ones, pushed around with seven sliders. The whole thing fits in a short code,
 // and that code is also its id, so a photo can always be made again even after the film is deleted.
 export const KNOBS = ['COLOUR', 'WARMTH', 'CONTRAST', 'FADE', 'GRAIN', 'GLOW', 'STREAKS'] as const
 /** `knobs` go from -10 to 10. 0 is the film it started from. */
