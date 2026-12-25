@@ -55,7 +55,8 @@ header { display: flex; justify-content: space-between; align-items: center; min
 .brand { display: flex; align-items: center; gap: 10px; min-height: 44px; font: 1.1875rem 'Michroma', sans-serif; text-decoration: none }
 .brand svg { width: 24px; height: 24px }
 nav { display: flex; gap: clamp(2px, 1.500vw, 16px) }
-nav a { min-height: 44px; display: grid; place-items: center; padding: 0 10px; text-decoration: none; font-weight: 800 }
+nav button { font: inherit; color: inherit; border: 0; background: none } nav button:hover { color: var(--hot) }
+nav a, nav button { white-space: nowrap; min-height: 44px; display: grid; place-items: center; padding: 0 10px; text-decoration: none; font-weight: 800 }
 
 .button { display: inline-grid; place-items: center; min-height: 60px; padding: 0 32px; border-radius: 30px; background: var(--ink); color: #fff; font-weight: 800; font-size: 1.1875rem; text-decoration: none; box-shadow: 0 6px 16px -4px #3b0b2466, inset 0 1px 0 #ffffff40; transition: transform .16s var(--out), background-color .16s }
 .button:hover { background: var(--hot); color: #fff } .button:active { transform: scale(.97) }
@@ -143,10 +144,32 @@ footer { padding-block: 40px calc(40px + env(safe-area-inset-bottom)); font-size
   .qr { display: none } .install .button { width: 100% }
   .strap { width: 62px; height: 222px; right: 2% } .tray { padding-right: 76px; min-height: 250px }
   #prints li:nth-child(n + 4) { display: none }
-  nav a { padding: 0 8px; font-size: 1rem }
+  nav a, nav button { padding: 0 8px; font-size: 1rem }
 }
 @media (max-width: 760px) { .films ul { gap: 34px 14px } .films li { padding: 7px 7px 12px } }
-@media (max-width: 380px) { nav a:first-child { display: none } }
+@media (max-width: 480px) { nav a:first-child, nav a:nth-child(2) { display: none } #log h2 { font-size: 1.375rem } }
+
+/* the update log: a page of notepaper laid over everything. The dialog itself is only the space around it, so a tap there closes it. */
+#log { width: min(560px, 100% - 32px); max-height: min(720px, 100dvh - 64px); padding: 0; border: 0; border-radius: 6px; overflow: hidden; color: var(--ink); background: url('/cloth/note.webp') 0 0 / 384px; box-shadow: 0 2px 4px #3b0b2440, 0 30px 60px -16px #3b0b24b3 }
+#log[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) }
+#log::backdrop { background: #3b0b2473 }
+#log .top { display: flex; justify-content: space-between; align-items: center; padding: 22px 24px 14px }
+#log h2 { font-size: 1.750rem }
+#log .top button { font: inherit; font-weight: 800; min-height: 44px; padding: 0 20px; border: 0; border-radius: 22px; background: var(--ink); color: #fff; transition: background-color .16s, transform .16s var(--out) }
+#log .top button:hover { background: var(--hot) } #log .top button:active { transform: scale(.97) }
+#log ol { overflow: hidden auto; overscroll-behavior: contain; padding: 0 24px 24px; border-top: 1px solid var(--line) }
+#log ol:focus-visible { outline-offset: -3px }
+#log ol > li { padding: 18px 0 } #log ol > li + li { border-top: 1px solid var(--line) }
+#log h3 { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 12px }
+#log time { font-size: 1rem; font-weight: 500; color: var(--soft) }
+#log ul { display: grid; gap: 6px; margin-top: 10px }
+#log ul li { position: relative; padding-left: 22px; line-height: 1.45; text-wrap: pretty }
+#log ul li::before { content: ''; position: absolute; left: 2px; top: .5em; width: 9px; height: 9px; border-radius: 50%; background: #ff5c9d }
+@media (prefers-reduced-motion: no-preference) {
+  #log[open] { animation: lay .26s var(--out) } #log[open]::backdrop { animation: dim .2s }
+  @keyframes lay { from { opacity: 0; transform: translateY(-18px) rotate(-1.200deg) } }
+  @keyframes dim { from { opacity: 0 } }
+}
 
 /* Buttons this small can't be pressed, so on a phone the camera opens to fill the screen, turned sideways. */
 @media (max-width: 760px), (max-height: 480px) and (pointer: coarse) {

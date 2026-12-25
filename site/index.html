@@ -19,7 +19,7 @@
     <a class="skip" href="#main">Skip to content</a>
     <header>
       <a class="brand" href="/" translate="no"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 2h4.500v20H1zM18.500 2H23v20h-4.500z" fill="currentColor" /><circle cx="12" cy="12" r="5.200" fill="none" stroke="currentColor" stroke-width="3" /></svg>HalCam</a>
-      <nav aria-label="Page"><a href="#films">Films</a><a href="#parts">Buttons</a><a href="#install">Get it</a></nav>
+      <nav aria-label="Page"><a href="#films">Films</a><a href="#parts">Buttons</a><a href="#install">Get it</a><button type="button" id="news" aria-haspopup="dialog">Updates</button></nav>
     </header>
 
     <main id="main">
@@ -153,6 +153,48 @@
         <div class="cloth" aria-hidden="true"><i class="edge"></i><div class="spread"><i class="weave"></i></div></div>
       <p>Cooked up by <a href="https://www.sylk.monster" target="_top">Pushkar</a>. If it made you grin, <a href="https://github.com/entr0py-y/HalCam" target="_blank" rel="noopener">chuck it a star</a>.</p>
     </footer>
+    <!-- newest first. Add a version here with every release. -->
+    <dialog id="log" aria-labelledby="logname">
+      <div class="top"><h2 id="logname"><span class="cut">What’s</span> <span class="cut">new</span></h2><button type="button" id="shut">Close</button></div>
+      <ol tabindex="0" aria-label="Versions, newest first">
+        <li>
+          <h3>Version 1.4 <time datetime="2026-12-25">25 December 2026</time></h3>
+          <ul>
+            <li>The shutter really shuts now. Click, blink, there’s your pic.</li>
+            <li>Make your own film on a photo you already took.</li>
+            <li>Bin a photo and it’s gone from your phone too. No evidence.</li>
+          </ul>
+        </li>
+        <li>
+          <h3>Version 1.3 <time datetime="2026-12-25">25 December 2026</time></h3>
+          <ul>
+            <li>Three new films: Blush, Ice and Copper.</li>
+            <li>Frames. Camcorder scribbles, a black film border, or both.</li>
+          </ul>
+        </li>
+        <li>
+          <h3>Version 1.2 <time datetime="2026-12-25">25 December 2026</time></h3>
+          <ul>
+            <li>Photobooth strips. One press, four shots, zero dignity.</li>
+            <li>Make your own film and send it to a friend as a code.</li>
+            <li>Tap to focus, slide up when it’s too dark.</li>
+            <li>Lamps leave light streaks, like on a proper old digicam.</li>
+          </ul>
+        </li>
+        <li>
+          <h3>Version 1.1 <time datetime="2026-12-25">25 December 2026</time></h3>
+          <ul>
+            <li>iPhones are invited. Yes, even the crusty old SE.</li>
+          </ul>
+        </li>
+        <li>
+          <h3>Version 1.0 <time datetime="2026-12-24">24 December 2026</time></h3>
+          <ul>
+            <li>HalCam is born. Android, eight films, one very shiny button.</li>
+          </ul>
+        </li>
+      </ol>
+    </dialog>
     <script type="module" src="/page.ts"></script>
   </body>
 </html>

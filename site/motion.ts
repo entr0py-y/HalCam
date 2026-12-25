@@ -40,7 +40,7 @@ export function motion(calm: boolean, stage: HTMLElement) {
   let angle = 0, speed = 0
   const swing = (push: number) => { if (!calm) speed += push }
   const beads = all<SVGElement>('.roll').map((el, i) => ({ el, edge: el.parentElement!, x: 0, v: 0, up: 0, uv: 0, from: [.1, .88, .16][i], to: [.86, .12, .8][i], started: false }))
-  all('h2').forEach(words) // each word is its own scrap of paper, moving or not
+  all('main h2').forEach(words) // each word is its own scrap of paper, moving or not
   if (calm) {
     for (const b of beads) b.el.style.transform = `translate(${b.to * document.documentElement.clientWidth}px, ${-(R + BEAD)}px)`
     return { swing }

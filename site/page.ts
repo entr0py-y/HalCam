@@ -30,6 +30,15 @@ if (/iPhone|iPod/.test(navigator.userAgent)) {
 stickers(calm.matches)
 const { swing } = motion(calm.matches, stage)
 
+// ---- the update log. /#updates opens it straight away
+const log = $<HTMLDialogElement>('log')
+const read = () => { log.showModal(); log.querySelector('ol')!.scrollTop = 0; document.documentElement.style.overflow = 'hidden' }
+$('news').onclick = read
+$('shut').onclick = () => log.close()
+log.onclick = e => { if (e.target === log) log.close() } // a tap beside it
+log.onclose = () => { document.documentElement.style.overflow = '' }
+if (location.hash === '#updates') read()
+
 // ---- photos taken with the camera land on the page as prints
 function drop(photo: Blob) {
   const url = URL.createObjectURL(photo), n = prints.childElementCount

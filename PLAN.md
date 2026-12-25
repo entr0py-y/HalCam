@@ -133,6 +133,7 @@ lab.html      renders all eight cameras on one photo, for tuning
 - A home-made film's id is its own code (`src/engine/films.ts`), so old photos can be redone after the film is changed or deleted. Keep the order of `RECIPES`: codes point into it.
 - FRAME is one number (`src/engine/frames.ts`): 1 is the camcorder's writing, 2 the border. It is drawn on the finished picture, so it stays sharp on every film. Videos only get the writing.
 - Brightness goes to the camera where it can take it, and to the engine where it can't, as on iPhones. The part the engine did is saved with the photo as `ev`.
+- The website's update log is written by hand in `site/index.html`. Add each release at the top.
 - Binning deletes from the phone too. Android waits 5 seconds for UNDO, or until the app is left. iPhones always ask first, so there is no UNDO there. An iPhone photo's `uri` is the list of its ids in Photos, because each edit adds a copy.
 - Originals live inside the app. Uninstalling HalCam deletes them, but not the photos in the gallery.
 - JPEG encoding must stay in the worker (`src/engine/encode.ts`). On the main thread it takes 4 seconds when the screen is still.
