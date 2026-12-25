@@ -147,14 +147,14 @@ footer { padding-block: 40px calc(40px + env(safe-area-inset-bottom)); font-size
   nav a, nav button { padding: 0 8px; font-size: 1rem }
 }
 @media (max-width: 760px) { .films ul { gap: 34px 14px } .films li { padding: 7px 7px 12px } }
-@media (max-width: 480px) { nav a:first-child, nav a:nth-child(2) { display: none } #log h2 { font-size: 1.375rem } }
+@media (max-width: 480px) { nav a:first-child, nav a:nth-child(2) { display: none } }
 
 /* the update log: a page of notepaper laid over everything. The dialog itself is only the space around it, so a tap there closes it. */
 #log { width: min(560px, 100% - 32px); max-height: min(720px, 100dvh - 64px); padding: 0; border: 0; border-radius: 6px; overflow: hidden; color: var(--ink); background: url('/cloth/note.webp') 0 0 / 384px; box-shadow: 0 2px 4px #3b0b2440, 0 30px 60px -16px #3b0b24b3 }
 #log[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) }
 #log::backdrop { background: #3b0b2473 }
 #log .top { display: flex; justify-content: space-between; align-items: center; padding: 22px 24px 14px }
-#log h2 { font-size: 1.750rem }
+#log h2 { font-size: clamp(1.250rem, 6.400vw, 1.750rem); white-space: nowrap }
 #log .top button { font: inherit; font-weight: 800; min-height: 44px; padding: 0 20px; border: 0; border-radius: 22px; background: var(--ink); color: #fff; transition: background-color .16s, transform .16s var(--out) }
 #log .top button:hover { background: var(--hot) } #log .top button:active { transform: scale(.97) }
 #log ol { overflow: hidden auto; overscroll-behavior: contain; padding: 0 24px 24px; border-top: 1px solid var(--line) }
