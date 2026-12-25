@@ -66,10 +66,10 @@ nav a { min-height: 44px; display: grid; place-items: center; padding: 0 10px; t
 .get p { font-size: 1rem; max-width: 27ch; text-wrap: balance } @media (max-width: 760px) { .get p { max-width: none } }
 
 /* stickers, stuck on the page until someone peels them off */
-.sticker { position: absolute; z-index: 3; width: var(--size); height: var(--size); margin-left: calc(var(--size) / -2); opacity: 0; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none }
+.sticker { position: absolute; z-index: 3; width: var(--size); height: var(--size); margin-left: calc(var(--size) / -2); opacity: 0; touch-action: pan-y; user-select: none; -webkit-user-select: none }
 .sticker.on { opacity: 1 }
 .sticker svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 1px 1px #3b0b2459); transition: transform .2s var(--out), filter .2s var(--out); font-family: 'M PLUS Rounded 1c', sans-serif }
-.sticker.up { cursor: grabbing; z-index: 8 } .sticker.up svg { transform: scale(1.12) rotate(-6deg); filter: drop-shadow(0 14px 10px #3b0b2459) }
+.sticker.up { z-index: 8 } .sticker.up svg { transform: scale(1.12) rotate(-6deg); filter: drop-shadow(0 14px 10px #3b0b2459) }
 @media (hover: hover) and (pointer: fine) { .sticker:not(.up):hover svg { transform: perspective(300px) rotateX(16deg) rotateY(-12deg) scale(1.05); filter: drop-shadow(0 5px 4px #3b0b2466) } }
 @media (max-width: 1000px) { .sticker { --size: 68px !important } .sticker.wide { display: none } .films .sticker, .install .sticker { --size: 56px !important; top: 2px !important } .parts .sticker { --size: 52px !important; bottom: 6px !important } }
 
@@ -89,7 +89,7 @@ iframe { display: block; width: 100%; height: 100%; border: 0; border-radius: cl
 #prints a:hover, #prints a:focus-visible { transform: translateY(-8px) scale(1.04) }
 #prints img { display: block; width: 100%; height: auto }
 .aim { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; font-size: 1rem }
-.aim button { font: inherit; font-weight: 800; color: inherit; min-height: 44px; padding: 0 20px; border: 2px solid var(--ink); border-radius: 22px; background: none; cursor: pointer; transition: background-color .16s, color .16s, transform .16s var(--out) }
+.aim button { font: inherit; font-weight: 800; color: inherit; min-height: 44px; padding: 0 20px; border: 2px solid var(--ink); border-radius: 22px; background: none; transition: background-color .16s, color .16s, transform .16s var(--out) }
 .aim .main { background: var(--ink); color: #fff } .aim .main:hover { background: var(--hot); border-color: var(--hot); color: #fff }
 .aim button:not(.main):hover { background: var(--ink); color: var(--pink) } .aim button:active { transform: scale(.97) }
 
@@ -151,7 +151,7 @@ footer { padding-block: 40px calc(40px + env(safe-area-inset-bottom)); font-size
 /* Buttons this small can't be pressed, so on a phone the camera opens to fill the screen, turned sideways. */
 @media (max-width: 760px), (max-height: 480px) and (pointer: coarse) {
   /* the whole camera is one big invisible button, until it is picked up */
-  .cover { display: block; position: absolute; inset: 0; border: 0; background: none; cursor: pointer }
+  .cover { display: block; position: absolute; inset: 0; border: 0; background: none }
   .open .cover { display: none }
   .open { position: fixed; inset: 0; z-index: 20; background: var(--pink) }
   .open .strap { display: none }

@@ -1,0 +1,19 @@
+/* The mouse, as a sticker. Shared by the page and the camera on it. */
+:root {
+  --arrow: url('./cursors/arrow.png') 3 3;
+  --hand: url('./cursors/hand.png') 12 3;
+  --grab: url('./cursors/grab.png') 16 16;
+  --grabbing: url('./cursors/grabbing.png') 16 16;
+}
+@supports (cursor: image-set(url('./cursors/arrow.png') 1x) 3 3, auto) {
+  :root {
+    --arrow: image-set(url('./cursors/arrow.png') 1x, url('./cursors/arrow@2x.png') 2x) 3 3;
+    --hand: image-set(url('./cursors/hand.png') 1x, url('./cursors/hand@2x.png') 2x) 12 3;
+    --grab: image-set(url('./cursors/grab.png') 1x, url('./cursors/grab@2x.png') 2x) 16 16;
+    --grabbing: image-set(url('./cursors/grabbing.png') 1x, url('./cursors/grabbing@2x.png') 2x) 16 16;
+  }
+}
+html, button:disabled { cursor: var(--arrow), auto }
+a, button:not(:disabled) { cursor: var(--hand), pointer }
+.sticker, .roller { cursor: var(--grab), grab }
+.sticker.up, .roller:active { cursor: var(--grabbing), grabbing }

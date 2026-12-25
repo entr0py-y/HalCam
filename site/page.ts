@@ -2,6 +2,7 @@ import '@fontsource/m-plus-rounded-1c/latin-500.css'
 import '@fontsource/m-plus-rounded-1c/latin-800.css'
 import '@fontsource/michroma/latin.css'
 import './page.css'
+import './cursor.css'
 import { motion } from './motion'
 import { stickers } from './stickers'
 
