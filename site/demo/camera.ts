@@ -9,7 +9,7 @@ const load = (name: string) => {
   if (!i) { i = new Image(); i.fetchPriority = 'high'; i.src = `/scenes/${name}.webp`; pictures.set(name, i) }
   return i
 }
-const BACK = ['falls', 'iced', 'cafe', 'brunch'], FRONT = 'blossom'
+const BACK = ['house', 'falls', 'iced', 'cafe', 'brunch'], FRONT = 'blossom'
 const W = 1440, H = 1080
 
 // Kept outside the class, because the app makes a new camera each time someone comes back from the roll.
