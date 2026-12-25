@@ -1,5 +1,6 @@
 package com.halcam.app;
 
+import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.ContentResolver;
@@ -22,6 +23,9 @@ import android.util.Base64;
 import android.util.SizeF;
 import android.view.WindowManager;
 import androidx.activity.OnBackPressedCallback;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.IntentSenderRequest;
+import androidx.activity.result.contract.ActivityResultContracts;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -34,6 +38,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.ByteBuffer;
+import java.util.ArrayList;
 
 /** The few things a web page can't do. Called from src/native.ts. */
 @CapacitorPlugin(name = "Hal")
@@ -115,14 +120,50 @@ public class HalPlugin extends Plugin {
         }
     }
 
+    private ActivityResultLauncher<IntentSenderRequest> asker;
+    private PluginCall asking;
+    private JSArray asked;
+
+    @Override
+    public void load() {
+        asker = bridge.registerForActivityResult(new ActivityResultContracts.StartIntentSenderForResult(), answer -> {
+            if (asking != null) removed(asking, answer.getResultCode() == Activity.RESULT_OK ? new JSArray() : asked, false);
+            asking = null;
+        });
+    }
+
+    /** Deletes pictures and videos from the phone. Ones that no longer count as HalCam's, such as after a reinstall, Android asks about first. */
     @PluginMethod
     public void remove(PluginCall call) {
+        ArrayList<Uri> others = new ArrayList<>();
+        JSArray names = new JSArray();
         try {
-            files().delete(Uri.parse(call.getString("uri", "")), null, null);
-            call.resolve();
+            JSArray things = call.getArray("things");
+            for (int i = 0; i < things.length(); i++) {
+                Uri uri = Uri.parse(things.getJSONObject(i).getString("uri"));
+                try {
+                    files().delete(uri, null, null);
+                } catch (SecurityException notOurs) {
+                    others.add(uri);
+                    names.put(uri.toString());
+                }
+            }
+            if (others.isEmpty()) { removed(call, new JSArray(), false); return; }
+            if (Build.VERSION.SDK_INT < 30) { removed(call, new JSArray(), true); return; }
+            asking = call;
+            asked = names;
+            asker.launch(new IntentSenderRequest.Builder(MediaStore.createDeleteRequest(files(), others).getIntentSender()).build());
         } catch (Exception e) {
+            asking = null;
             call.reject("Could not delete it from the gallery", e);
         }
+    }
+
+    private void removed(PluginCall call, JSArray kept, boolean locked) {
+        JSObject result = new JSObject();
+        result.put("kept", kept);
+        result.put("locked", locked);
+        call.resolve(result);
     }
 
     @PluginMethod

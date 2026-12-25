@@ -36,14 +36,17 @@ final class Hal: NSObject, WKScriptMessageHandlerWithReply {
         switch name {
         case "save":
             let photo = try data(args)
-            let kept = await keep { request, options in
+            let id = await keep { request, options in
                 options.originalFilename = args["name"] as? String
                 request.addResource(with: .photo, data: photo, options: options)
             }
-            return ["uri": kept ? "photos" : ""]
+            return ["uri": id ?? ""]
         case "remove":
-            // Photos stay in the Photos app, where iOS would ask every single time.
-            if let file = Files.clip(args["uri"] as? String ?? "") { try? FileManager.default.removeItem(at: file) }
+            let things = (args["things"] as? [[String: Any]] ?? []).map { Gallery.Thing(uri: $0["uri"] as? String ?? "", at: ($0["at"] as? NSNumber)?.doubleValue ?? 0) }
+            let done = await Gallery.remove(things)
+            // HalCam's own copy of a video goes as well, unless they changed their mind
+            if !done.kept { for thing in things { if let file = Files.clip(thing.uri) { try? FileManager.default.removeItem(at: file) } } }
+            return ["kept": done.kept ? things.map(\.uri) : [], "locked": done.locked]
         case "share":
             guard let file = Files.clip(args["uri"] as? String ?? ""), FileManager.default.fileExists(atPath: file.path) else { throw Problem("That video is gone") }
             await share(file)
@@ -105,13 +108,20 @@ final class Hal: NSObject, WKScriptMessageHandlerWithReply {
 
     // MARK: - Photos
 
-    /// Adds to the Photos app. Only asks for permission to add, never to look. False if that was refused.
-    private func keep(_ fill: @escaping (PHAssetCreationRequest, PHAssetResourceCreationOptions) -> Void) async -> Bool {
-        guard await PHPhotoLibrary.requestAuthorization(for: .addOnly) == .authorized else { return false }
+    private final class Made: @unchecked Sendable { var id: String? }
+
+    /// Adds to the Photos app, and gives back its id there, to delete it by. Only asks for permission to add. Nil if that was refused.
+    private func keep(_ fill: @escaping (PHAssetCreationRequest, PHAssetResourceCreationOptions) -> Void) async -> String? {
+        guard await PHPhotoLibrary.requestAuthorization(for: .addOnly) == .authorized else { return nil }
+        let made = Made()
         do {
-            try await PHPhotoLibrary.shared().performChanges { fill(PHAssetCreationRequest.forAsset(), PHAssetResourceCreationOptions()) }
-            return true
-        } catch { return false }
+            try await PHPhotoLibrary.shared().performChanges {
+                let request = PHAssetCreationRequest.forAsset()
+                fill(request, PHAssetResourceCreationOptions())
+                made.id = request.placeholderForCreatedAsset?.localIdentifier
+            }
+            return made.id ?? "photos"
+        } catch { return nil }
     }
 
     @MainActor
@@ -173,12 +183,12 @@ final class Hal: NSObject, WKScriptMessageHandlerWithReply {
         await withCheckedContinuation { done in writer.exportAsynchronously { done.resume() } }
         guard writer.status == .completed else { throw writer.error ?? Problem("The video could not be saved") }
 
-        // HalCam plays its own copy, so it never needs permission to look through Photos.
-        _ = await keep { request, options in
+        // HalCam plays its own copy, so it doesn't need permission to look through Photos for that.
+        let id = await keep { request, options in
             options.originalFilename = file.lastPathComponent
             request.addResource(with: .video, fileURL: file, options: options)
         }
-        return "\(Files.scheme)://app/clips/\(file.lastPathComponent)"
+        return "\(Files.scheme)://app/clips/\(file.lastPathComponent)" + (id.map { "#" + $0 } ?? "")
     }
 
     /// Clockwise by `turn`, then moved back into view.

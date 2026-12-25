@@ -43,6 +43,7 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
   const [review, setReview] = useState<string | null>(null)
   const [iris, setIris] = useState(false) // opens when the camera starts, shuts when the app is left
   const irisOpen = useRef(false)
+  const [blink, setBlink] = useState<'shut' | 'open' | null>(null) // the same blades, for each photo
   const [zoom, setZoom] = useState(1)
   const [maxZoom, setMaxZoom] = useState(4)
   const [ev, setEv] = useState(0)
@@ -120,7 +121,7 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
       if (!document.hidden) return void startCamera(camera.facing, now.current.settings.lens)
       cancelTimer.current = true
       await stopClip()
-      if (document.hidden) { camera.stop(); setReady(false); setIris(false); irisOpen.current = false }
+      if (document.hidden) { camera.stop(); setReady(false); setIris(false); setBlink(null); irisOpen.current = false }
     }
     void sync()
     document.addEventListener('visibilitychange', sync)
@@ -222,25 +223,28 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
         frame = await grab()
         if (sound) shutterSound()
         feel('capture')
+        setBlink('shut')
+        await wait(110) // let them close before the hard work starts, or they would stutter
         if (!strip) break
         sheet = addShot(sheet, i, frame)
         frame.close(); frame = undefined
-        if (i < SHOTS - 1) { await wait(350); setBusy(false) }
+        if (i < SHOTS - 1) { await wait(60); setBlink('open'); await wait(290); setBusy(false) }
       }
       setNote(strip ? 'PRINTING' : 'SAVING')
+      setTimeout(() => setBlink(b => b && 'open'), 700) // a slow phone gets its view back before the photo is done
       const photo = sheet ? await develop(sheet.canvas, sheet.canvas.width, sheet.canvas.height, look) : await develop(frame!, frame!.width, frame!.height, look)
+      // Show the result for a moment, like a digicam does: the blades open on it. The next shot can interrupt it.
+      const url = URL.createObjectURL(photo)
+      setReview(url); setBlink('open')
+      setTimeout(() => { setReview(r => (r === url ? null : r)); URL.revokeObjectURL(url) }, strip ? 2800 : around ? 2100 : 1300)
       const [uri, original, small] = await Promise.all([saveToGallery(photo), sheet ? toJpeg(sheet.canvas, 0.93) : toOriginal(frame!), createImageBitmap(photo)])
       frame?.close()
       await putShot({ id: newId(), at: Date.now(), kind: 'photo', uri, look, thumb: await thumbnail(small) }, { original, photo })
       small.close()
       if (uri) setNote('')
       else say('NOT IN PHOTOS. ALLOW IT IN SETTINGS', 4000)
-      // Show the result for a moment, like a digicam does. The next shot can interrupt it.
-      const url = URL.createObjectURL(photo)
-      setReview(url)
-      setTimeout(() => { setReview(r => (r === url ? null : r)); URL.revokeObjectURL(url) }, strip ? 2500 : around ? 1800 : 1000)
     } catch (e) { console.error(e); feel('error'); say('NOT SAVED. TRY AGAIN') }
-    finally { setCount(0); setBusy(false); working.current = false; if (sheet) sheet.canvas.width = 0 }
+    finally { setBlink(b => b && 'open'); setCount(0); setBusy(false); working.current = false; if (sheet) sheet.canvas.width = 0 }
   }
 
   const startClip = async () => {
@@ -409,7 +413,7 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
     { label: 'RESET', icon: 'undo', off: making.film.knobs.every(v => !v), act: () => setMaking({ ...making, film: { ...making.film, knobs: KNOBS.map(() => 0) } }) },
   ] : panel === 'looks' ? [
     ...(thrown ? [{ label: 'UNDO', icon: 'undo', act: unbinFilm } as Key] : []),
-    { label: 'NEW', icon: 'add', act: newFilm },
+    { label: 'MAKE', icon: 'add', act: newFilm },
     { label: 'PASTE', icon: 'paste', act: () => void pasteFilm() },
   ] : [
     { label: 'QUALITY', icon: 'quality', off: still, act: changeQuality },
@@ -444,8 +448,8 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
           {spot && <i key={spot.id} className="spot" data-set={spot.set} style={{ left: `${spot.x}%`, top: `${spot.y}%` }} />}
         </div>
       )}
-      <Iris open={iris} />
       {review && !panel && <img className="review" src={review} alt="Photo just taken" />}
+      <Iris open={iris && blink !== 'shut'} quick={blink !== null} />
       {!panel && !problem && !(review && framed > 0) && (
         <div className="osd">
           <div>
@@ -478,6 +482,7 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
               {r.name}
             </button>
           ))}
+          <button onClick={newFilm}><span className="blank"><Icon name="add" /></span>MAKE ONE</button>
         </div>
       )}
       {panel === 'looks' && note && <div className="flag" role="status">{note}</div>}

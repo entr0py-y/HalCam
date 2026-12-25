@@ -17,6 +17,8 @@
 	<key>NSMicrophoneUsageDescription</key><string>HalCam records sound with your videos.</string>
 	<key>NSMotionUsageDescription</key><string>The spirit level needs to know how the phone is tilted.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key><string>HalCam saves your photos and videos to the Photos app.</string>
+	<key>NSPhotoLibraryUsageDescription</key><string>When you bin a photo in HalCam, it is deleted from the Photos app too. For that HalCam needs to find it there.</string>
+	<key>PHPhotoLibraryPreventAutomaticLimitedAccessAlert</key><true/>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key><false/>

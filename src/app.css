@@ -64,11 +64,13 @@ header nav { display: flex; gap: 4px }
   background: linear-gradient(160deg, #35383b, #141516 22%, #101112); box-shadow: 0 0 0 1px #4d5155, 0 0 0 2.500px #eceeef, 0 0 0 3.500px #83878b, inset 0 1px 0 #ffffff2e }
 .lcd { position: relative; width: 446px; aspect-ratio: 16 / 9; overflow: hidden; background: var(--glass); color: #fff; font: 17px/1.3 var(--lcd-font); border-radius: 2px }
 .lcd > canvas, .still, .review { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: var(--glass) }
-/* lens shutter: only opening is animated, it shuts while the app is out of sight */
+/* lens shutter: opens slowly as the camera wakes, and snaps shut and open again for every photo */
 .iris { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
 .iris[data-open='true'] .blade { transform: translateX(105px) }
 .iris[data-open='true'] .twist { transform: rotate(50deg) }
 .iris[data-open='true'] :is(.blade, .twist) { transition: transform .7s cubic-bezier(.6, 0, .2, 1) }
+.iris[data-quick='true'] :is(.blade, .twist) { transition: transform .09s cubic-bezier(.4, 0, 1, 1) }
+.iris[data-quick='true'][data-open='true'] :is(.blade, .twist) { transition: transform .24s cubic-bezier(.2, .7, .3, 1) }
 /* guide lines, only on the screen */
 .guides { position: absolute; top: 0; left: 50%; height: 100%; translate: -50% 0; pointer-events: none }
 .guides i { position: absolute; background: #ffffffa8; box-shadow: 0 0 1px #000a }
@@ -119,6 +121,7 @@ header nav { display: flex; gap: 4px }
 /* a photobooth strip in the roll */
 .pull { touch-action: pan-y }
 .pull img { display: block; width: 52%; margin: 0 auto }
+.looks .blank { flex: none; width: 100%; height: 72px; display: grid; place-items: center; border: 2px dashed #6b7074; color: var(--on) }
 .looks canvas { flex: none; height: 72px; width: 100%; object-fit: contain; border: 2px solid transparent }
 .looks [aria-pressed='true'] { color: var(--on) }
 .looks [aria-pressed='true'] canvas { border-color: var(--on) }
@@ -181,6 +184,7 @@ button:disabled { color: #6f7377 }
 .choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px }
 .choices { max-height: 146px; overflow: hidden auto; padding: 1px; margin: -1px; scrollbar-width: none }
 .choices .pill { min-height: 40px; padding: 0; font: 17px var(--lcd-font) }
+.choices .make { display: flex; align-items: center; justify-content: center; gap: 5px } .choices .make .icon { width: 15px; height: 15px }
 /* making a film: seven sliders, one line each */
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
 .two small { font: 11px var(--print); opacity: .75 }
@@ -196,4 +200,4 @@ input[type='range']::-webkit-slider-runnable-track { height: 8px; border-radius:
 input[type='range']::-webkit-slider-thumb { appearance: none; width: 24px; height: 32px; margin-top: -12px; border-radius: 5px; background: linear-gradient(90deg, #d4d6d8 45%, #7d8185 45% 55%, #d4d6d8 55%); box-shadow: 0 0 0 1px var(--edge), 0 2px 3px #0006 }
 .white { position: fixed; inset: 0; background: #fff; z-index: 9 }
 
-@media (prefers-reduced-motion: reduce) { .iris[data-open='true'] { opacity: 0 }  * { transition: none !important } .rec::before { animation: none } }
+@media (prefers-reduced-motion: reduce) { .iris[data-open='true'], .iris[data-quick='true'] { opacity: 0 }  * { transition: none !important } .rec::before { animation: none } }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { develop, thumbnail, toOriginal, type Look } from '../engine/develop'
-import { recipeOf } from '../engine/films'
+import { FILMS_MAX, fromCode, KNOBS, recipeOf, toCode, type Film } from '../engine/films'
 import { FRAMES } from '../engine/frames'
 import { qualityOf, QUALITY, RECIPES } from '../engine/recipes'
 import { feel } from '../haptics'
@@ -8,16 +8,19 @@ import { ios } from '../ios'
 import { catchBack, playable, removeFromGallery, saveToGallery, share } from '../native'
 import { clockText, fromInput, openPicker, stampText, toInput } from '../settings'
 import { Body, type Key, type Mode, type Pad } from '../ui/Body'
+import { FilmPanel, NameKeys } from '../ui/FilmMaker'
 import { Icon } from '../ui/icons'
 import { dropShot, listShots, newId, putShot, readFile, type Photo, type Shot } from './store'
 
-export function Roll({ onMode, films }: { onMode: (m: Mode) => void; films: string[] }) {
+export function Roll({ onMode, films, onFilms }: { onMode: (m: Mode) => void; films: string[]; onFilms: (f: string[]) => void }) {
   const [shots, setShots] = useState<Shot[] | null>(null)
   const [at, setAt] = useState(0)
   const [grid, setGrid] = useState(false)
   const [draft, setDraft] = useState<Look | null>(null)
   const [binned, setBinned] = useState<Shot[]>([]) // hidden now, really deleted a few seconds later
   const [picked, setPicked] = useState<Set<string> | null>(null) // choosing several in the grid
+  const [making, setMaking] = useState<{ film: Film; before: string } | null>(null) // a film being made on this photo
+  const [naming, setNaming] = useState(false)
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [playing, setPlaying] = useState(false)
@@ -90,7 +93,28 @@ export function Roll({ onMode, films }: { onMode: (m: Mode) => void; films: stri
     lastDate.current = s.look.date
     setGrid(false); setDraft(s.look)
   }
-  const closeEdit = useCallback(() => { wanted.current = null; original.current = null; setDraft(null) }, [])
+  const closeEdit = useCallback(() => { wanted.current = null; original.current = null; setDraft(null); setMaking(null); setNaming(false) }, [])
+
+  // ---- making a film, with this photo to try it on
+  const makeFilm = () => {
+    if (!draft) return
+    if (films.length >= FILMS_MAX) return say('NO ROOM. BIN A FILM FIRST')
+    const from = fromCode(draft.camera), film = from ? { ...from, name: 'MY FILM' } : { name: 'MY FILM', base: recipeOf(draft.camera).id, knobs: KNOBS.map(() => 0) }
+    setMaking({ film, before: draft.camera })
+  }
+  const tryFilm = (patch: Partial<Film>) => {
+    if (!making) return
+    const film = { ...making.film, ...patch }
+    setMaking({ ...making, film }); change({ camera: toCode(film) })
+  }
+  const stopMaking = useCallback(() => { setMaking(null); setNaming(false) }, [])
+  const keepFilm = () => {
+    if (!making) return
+    const code = toCode(making.film)
+    change({ camera: code }); onFilms([...new Set([...films, code])])
+    stopMaking(); feel('saved'); say('FILM SAVED', 1500)
+  }
+  const dropFilm = () => { if (making) { change({ camera: making.before }); stopMaking() } }
 
   const store = async (s: Photo, look: Look, blob: Blob) => {
     const uri = await saveToGallery(blob, s.uri), b = await createImageBitmap(blob)
@@ -128,16 +152,20 @@ export function Roll({ onMode, films }: { onMode: (m: Mode) => void; films: stri
 
   const bin = useRef<Shot[]>([])
   const emptyBin = useCallback(async () => {
-    const gone = bin.current
+    const these = bin.current
     bin.current = []
-    for (const s of gone) {
-      await dropShot(s.id)
-      await removeFromGallery(s.uri).catch(console.error)
-    }
-    return gone
-  }, [])
+    if (!these.length) return
+    const { kept, locked } = await removeFromGallery(these).catch(e => { console.error(e); return { kept: [] as string[], locked: true } })
+    for (const s of these) if (!s.uri || !kept.includes(s.uri)) await dropShot(s.id)
+    await reload()
+    setBinned(b => b.filter(s => !these.includes(s)))
+    if (locked) say(ios ? 'STILL IN PHOTOS. ALLOW ALL PHOTOS IN SETTINGS' : 'STILL IN THE GALLERY. DELETE IT THERE', 5000)
+    else if (kept.length) say('KEPT', 1500)
+  }, [reload])
   const throwAway = (these: Shot[]) => {
     feel('bin')
+    // an iPhone asks before it deletes anything, so there is no need to wait for second thoughts
+    if (ios) { bin.current = these; setBinned(these); setPicked(null); return void emptyBin() }
     bin.current = [...bin.current, ...these]
     setBinned(bin.current); setPicked(null)
   }
@@ -149,13 +177,12 @@ export function Roll({ onMode, films }: { onMode: (m: Mode) => void; films: stri
   // Each new one restarts the 5 seconds, and UNDO brings all of them back.
   useEffect(() => {
     if (!binned.length) return
-    const id = setTimeout(async () => {
-      const gone = await emptyBin()
-      await reload()
-      setBinned(b => b.filter(s => !gone.includes(s)))
-    }, 5000)
-    return () => clearTimeout(id)
-  }, [binned, emptyBin, reload])
+    const id = setTimeout(emptyBin, 5000)
+    // leaving the app means it too: timers stop there, and the photo would still be in the gallery
+    const left = () => { if (document.hidden) void emptyBin() }
+    document.addEventListener('visibilitychange', left)
+    return () => { clearTimeout(id); document.removeEventListener('visibilitychange', left) }
+  }, [binned, emptyBin])
   useEffect(() => () => void emptyBin(), [emptyBin]) // leaving the roll means it
 
   const bring = async (picked: FileList | null) => {
@@ -183,7 +210,7 @@ export function Roll({ onMode, films }: { onMode: (m: Mode) => void; films: stri
   }
 
   const inside = !!draft || grid
-  useEffect(() => (inside ? catchBack(() => (draft ? closeEdit() : picked ? setPicked(null) : setGrid(false))) : undefined), [inside, draft, picked, closeEdit])
+  useEffect(() => (inside ? catchBack(() => (naming ? setNaming(false) : making ? dropFilm() : draft ? closeEdit() : picked ? setPicked(null) : setGrid(false))) : undefined), [inside, draft, picked, closeEdit, making, naming])
 
   const step = (by: number) => { if (list.length) setAt((index + by + list.length) % list.length) }
   const pick = (id: string) => setPicked(p => {
@@ -202,9 +229,14 @@ export function Roll({ onMode, films }: { onMode: (m: Mode) => void; films: stri
 
   const add: Key = { label: 'ADD', icon: 'add', off: busy, act: () => picker.current?.click() }
   const all: Key = { label: 'ALL', icon: 'index', on: grid, off: !shot, act: () => setGrid(g => !g) }
-  const undoKey: Key | null = binned.length ? { label: 'UNDO', icon: 'undo', act: undo } : null
+  const undoKey: Key | null = binned.length && !ios ? { label: 'UNDO', icon: 'undo', act: undo } : null
   let keys: Key[] = [all, add], corners: (Key | null)[] = [null, null, null, undoKey]
-  if (draft) keys = [
+  if (making) keys = [
+    { label: 'SAVE', icon: 'check', act: keepFilm },
+    { label: 'CANCEL', icon: 'cross', act: dropFilm },
+    { label: 'RESET', icon: 'undo', off: making.film.knobs.every(v => !v), act: () => tryFilm({ knobs: KNOBS.map(() => 0) }) },
+  ]
+  else if (draft) keys = [
     { label: 'SAVE', icon: 'check', off: busy, act: () => void save() },
     { label: 'CANCEL', icon: 'cross', off: busy, act: closeEdit },
     { label: 'DATE', icon: 'date', on: draft.date !== null, act: () => { lent.current = false; change({ date: draft.date === null ? anyDate() : null }) } },
@@ -260,6 +292,7 @@ export function Roll({ onMode, films }: { onMode: (m: Mode) => void; films: stri
           </div>
         </div>
       )}
+      {making && naming && <NameKeys name={making.film.name} set={name => tryFilm({ name })} done={() => setNaming(false)} />}
       <input ref={picker} type="file" accept={ios ? 'image/jpeg,image/png' : 'image/*'} multiple hidden onChange={e => void bring(e.target.files)} />
     </>
   )
@@ -267,11 +300,11 @@ export function Roll({ onMode, films }: { onMode: (m: Mode) => void; films: stri
   return (
     <Body mode="play" onMode={m => { if (m !== 'play') onMode(m) }} locked={busy || !!draft} lcd={lcd} keys={keys} corners={corners} pad={pad}
       shutter={{ label: 'Back to the camera', act: () => onMode('photo'), off: busy, look: 'photo' }}
-      panel={draft && <Editor films={films} look={draft} change={change} frame={changeFrame} date={draft.date ?? lastDate.current ?? shot?.at ?? Date.now()} />} />
+      panel={making ? <FilmPanel film={making.film} change={tryFilm} onName={() => { if (!naming && making.film.name === 'MY FILM') tryFilm({ name: '' }); setNaming(!naming) }} /> : draft && <Editor films={films} make={makeFilm} look={draft} change={change} frame={changeFrame} date={draft.date ?? lastDate.current ?? shot?.at ?? Date.now()} />} />
   )
 }
 
-function Editor({ films, look, change, frame, date }: { films: string[]; look: Look; change: (p: Partial<Look>) => void; frame: () => void; date: number }) {
+function Editor({ films, make, look, change, frame, date }: { films: string[]; make: () => void; look: Look; change: (p: Partial<Look>) => void; frame: () => void; date: number }) {
   const day = useRef<HTMLInputElement>(null)
   const [first] = useState(look.camera) // may be a home-made film that is gone from the list since
   const all = [...RECIPES, ...[...new Set([...films, first])].filter(id => !RECIPES.some(r => r.id === id)).map(recipeOf)]
@@ -279,6 +312,7 @@ function Editor({ films, look, change, frame, date }: { films: string[]; look: L
     <div className="editor">
       <span className="title">FILM</span>
       <div className="choices">
+        <button className="pill make" aria-label="Make your own film" onClick={make}><Icon name="add" />MAKE</button>
         {all.map(r => <button key={r.id} className="pill" aria-pressed={r.id === look.camera} onClick={() => change({ camera: r.id })}>{r.name}</button>)}
       </div>
       <label className="slide"><span>STRENGTH</span><output>{Math.round(look.strength * 100)}</output><input type="range" min={0} max={100} value={Math.round(look.strength * 100)} onChange={e => change({ strength: +e.target.value / 100 })} /></label>

@@ -3,9 +3,12 @@ import type { Turn } from './engine/develop'
 import { ios, iosPlugin } from './ios'
 
 // The Java side is android/app/src/main/java/com/halcam/app/HalPlugin.java, the Swift side ios/HalCam/Hal.swift
+export type InGallery = { uri: string; /** When it was taken */ at: number }
+/** `kept` are the ones the person decided not to delete after all. `locked` means the phone would not let HalCam delete something. */
+type Removed = { kept: string[]; locked: boolean }
 type Hal = {
   save(o: { data: string; name: string; uri?: string }): Promise<{ uri: string }>
-  remove(o: { uri: string }): Promise<void>
+  remove(o: { things: InGallery[] }): Promise<Removed>
   share(o: { uri: string; type: string }): Promise<void>
   videoOpen(o: { width: number; height: number; turn: number; sps: string; pps: string; aac?: string; rate?: number; channels?: number }): Promise<void>
   videoAppend(o: { data: string; sizes: number[]; times: number[]; kinds: number[] }): Promise<void>
@@ -41,16 +44,21 @@ export const base64 = (b: Blob) => new Promise<string>((ok, no) => {
 
 const fileName = (ext: string) => `HAL_${new Date().toISOString().replace(/\D/g, '').slice(0, 17)}.${ext}`
 
-/** Save into Pictures/HalCam. Pass the old `uri` to replace that photo instead of adding one. On iPhone it always adds one, and is empty if Photos is not allowed. */
+/** Save into Pictures/HalCam. Pass the old `uri` to replace that photo instead of adding one. On iPhone it always adds one, so there `uri` grows into a list of all of them, and is empty if Photos is not allowed. */
 export async function saveToGallery(photo: Blob, uri?: string) {
   if (!native) {
     // on the website the camera runs in a frame, and the page around it collects the prints
     if (parent !== window) parent.postMessage({ halcam: 'photo', photo }, location.origin)
     return URL.createObjectURL(photo)
   }
-  return (await hal.save({ data: await base64(photo), name: fileName('jpg'), uri: uri || undefined })).uri
+  const saved = (await hal.save({ data: await base64(photo), name: fileName('jpg'), uri: uri || undefined })).uri
+  return ios ? [uri, saved].filter(Boolean).join(' ') : saved
 }
-export const removeFromGallery = (uri: string) => (native && uri ? hal.remove({ uri }) : Promise.resolve())
+/** Deletes them from the phone itself. All in one go, because an iPhone asks once per go. */
+export async function removeFromGallery(list: InGallery[]): Promise<Removed> {
+  const things = list.filter(t => t.uri).map(({ uri, at }) => ({ uri, at }))
+  return native && things.length ? hal.remove({ things }) : { kept: [], locked: false }
+}
 /** `photo` reads the picture itself, which is what an iPhone shares. */
 export async function share(uri: string, type: string, photo?: () => Promise<Blob | undefined>) {
   if (ios && photo) {
