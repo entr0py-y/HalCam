@@ -16,6 +16,7 @@ if (/iPhone|iPod/.test(navigator.userAgent)) {
   const grab = $<HTMLAnchorElement>('grab')
   grab.removeAttribute('download'); grab.href = '#iphone'
   $('fits').textContent = 'Free, iOS\u00a015 and up. Even your crusty old one.'
+  $('version').textContent = $('version').dataset.iphone!
   const file = $<HTMLAnchorElement>('ipa')
   if (navigator.share) {
     file.textContent = 'Send this to my laptop'

@@ -1,5 +1,5 @@
 import react from '@vitejs/plugin-react'
-import { existsSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import QRCode from 'qrcode'
 import { defineConfig } from 'vite'
@@ -10,8 +10,12 @@ const here = (p: string) => fileURLToPath(new URL(p, import.meta.url))
 const stand_ins: Record<string, string> = { './camera/camera': here('./demo/camera.ts'), './camera/recorder': here('./demo/recorder.ts') }
 
 const apk = here('./static/HalCam.apk')
+// Read from the apps themselves, so the page can't fall behind.
+const version = (file: string, find: RegExp) => find.exec(readFileSync(here(file), 'utf8'))![1]
 const fill = async (html: string) => html
   .replaceAll('%APK_SIZE%', existsSync(apk) ? `${Math.round(statSync(apk).size / 1e6)}&nbsp;MB` : 'small')
+  .replaceAll('%ANDROID%', version('../android/app/build.gradle', /versionName "(.+?)"/))
+  .replaceAll('%IPHONE%', version('../ios/HalCam.xcodeproj/project.pbxproj', /MARKETING_VERSION = (.+?);/))
   .replace('%QR%', (await QRCode.toString('https://halcam.sylk.monster', { type: 'svg', margin: 0, color: { dark: '#3b0b24', light: '#ffffff' } })).replace('<svg', '<svg role="img" aria-label="QR code for halcam.sylk.monster"'))
 
 export default defineConfig({
