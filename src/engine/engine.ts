@@ -8,12 +8,12 @@ in vec2 p; out vec2 uv; void main(){ uv=p*.5+.5; gl_Position=vec4(p,0,1); }`
 // Shrink to the old sensor size, then colour, vignette and noise.
 const GRADE = `#version 300 es
 precision highp float; in vec2 uv; out vec4 o;
-uniform sampler2D t,st; uniform float dated; uniform vec2 crop,size; uniform float mirror,amount,seed,sat,con,pivot,lift,vig,noise,mono,bleed; uniform int mode;
+uniform sampler2D t,st; uniform float dated; uniform vec2 crop,size; uniform float gain,mirror,amount,seed,sat,con,pivot,lift,vig,noise,mono,bleed; uniform int mode;
 uniform float cr[5]; uniform float cg[5]; uniform float cb[5];
 const vec3 L=vec3(.299,.587,.114);
 float h(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031+seed); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 float tri(vec2 p){ return h(p)+h(p+71.)-1.; }
-vec3 at(vec2 d){ vec2 u=uv+d/size; u.y=1.-u.y; if(mirror>.5)u.x=1.-u.x; return texture(t,(u-.5)*crop+.5).rgb; }
+vec3 at(vec2 d){ vec2 u=uv+d/size; u.y=1.-u.y; if(mirror>.5)u.x=1.-u.x; vec3 c=texture(t,(u-.5)*crop+.5).rgb; return c*gain/(1.+c*(gain-1.)); } // brighter or darker, but white stays white
 vec3 px(vec2 d){ return (at(d+vec2(-.25))+at(d+vec2(.25,-.25))+at(d+vec2(-.25,.25))+at(d+vec2(.25)))*.25; }
 float cv(float c[5],float x){ x=clamp(x,0.,1.)*4.; return x<1.?mix(c[0],c[1],x):x<2.?mix(c[1],c[2],x-1.):x<3.?mix(c[2],c[3],x-2.):mix(c[3],c[4],x-3.); }
 void main(){
@@ -34,6 +34,24 @@ void main(){
   o=vec4(clamp(a+n*noise*2.4*(1.15-dot(clamp(a,0.,1.),L)),0.,1.),1);
 }`
 
+// One row of light: how much of each column of the sensor is blown out. A lamp leaves a line. Anything wide, like a window, does not, and nor does a scene in daylight.
+const SMEAR = `#version 300 es
+precision highp float; in vec2 uv; out vec4 o; uniform sampler2D t; uniform vec2 crop; uniform float mirror;
+vec4 column(float x){
+  vec4 sum=vec4(0);
+  for(int i=0;i<192;i++){
+    vec2 u=vec2(x+(float(i&1)-.5)/640.,(float(i)+.5)/192.); if(mirror>.5)u.x=1.-u.x;
+    vec3 a=texture(t,(u-.5)*crop+.5).rgb; sum+=vec4(a,1)*smoothstep(.93,.99,dot(a,vec3(.299,.587,.114)));
+  }
+  return sum;
+}
+void main(){
+  float day=0.; for(int i=0;i<96;i++) day+=dot(texture(t,(vec2(float(i%12)+.5,float(i/12)+.5)/vec2(12,8)-.5)*crop+.5).rgb,vec3(.299,.587,.114))/96.;
+  vec4 here=column(uv.x); float hit=here.a/192.,beside=max(column(uv.x-.065).a,column(uv.x+.065).a)/192.;
+  vec3 tint=mix(vec3(1),here.rgb/max(here.a,.001),.6)*vec3(.97,.92,1);
+  o=vec4(tint*pow(min(1.,hit*10.),2.)*(1.-smoothstep(.15,.4,hit))*(1.-smoothstep(.3,.8,beside/max(hit,.001)))*(1.-smoothstep(.24,.4,day)),1);
+}`
+
 const BRIGHT = `#version 300 es
 precision highp float; in vec2 uv; out vec4 o; uniform sampler2D t; uniform float thr; uniform vec3 tint; uniform vec2 px;
 void main(){ vec3 a=vec3(0); for(int x=0;x<4;x++)for(int y=0;y<4;y++) a+=max((texture(t,uv+(vec2(x,y)-1.5)/4.*px).rgb-thr)/(1.-thr),0.); o=vec4(a/16.*tint,1); }`
@@ -43,22 +61,23 @@ precision highp float; in vec2 uv; out vec4 o; uniform sampler2D t; uniform vec2
 void main(){ vec3 a=vec3(0); float w=0.; for(int i=-10;i<=10;i++){ float f=float(i),k=exp(-f*f/(2.*sigma*sigma)); a+=texture(t,uv+dir*f).rgb*k; w+=k; } o=vec4(a/w,1); }`
 
 const FINISH = `#version 300 es
-precision highp float; in vec2 uv; out vec4 o; uniform sampler2D t,b; uniform vec2 size; uniform float sharp,bloom,scan;
+precision highp float; in vec2 uv; out vec4 o; uniform sampler2D t,b,s; uniform vec2 size; uniform float sharp,bloom,scan,smear;
 void main(){
   vec3 a=texture(t,uv).rgb;
   if(sharp>0.){ vec2 r=1.2*max(min(size.x,size.y)/480.,1.)/size; vec3 n=(texture(t,uv+vec2(r.x,0)).rgb+texture(t,uv-vec2(r.x,0)).rgb+texture(t,uv+vec2(0,r.y)).rgb+texture(t,uv-vec2(0,r.y)).rgb)*.25; a=clamp(a+(a-n)*sharp,0.,1.); }
   if(bloom>0.) a=1.-(1.-a)*(1.-clamp(texture(b,uv).rgb*bloom,0.,1.));
+  if(smear>0.) a=1.-(1.-a)*(1.-texture(s,vec2(uv.x,.5)).rgb*smear);
   if(scan>0.&&mod(floor(uv.y*min(size.y,size.x>size.y?480.:640.)),2.)<1.) a*=1.-scan;
   o=vec4(a,1);
 }`
 
-export type Source = HTMLVideoElement | HTMLImageElement | ImageBitmap | HTMLCanvasElement
+export type Source = HTMLVideoElement | HTMLImageElement | ImageBitmap | HTMLCanvasElement | OffscreenCanvas
 type Program = { p: WebGLProgram; u: (name: string) => WebGLUniformLocation | null }
 type Target = { fbo: WebGLFramebuffer; tex: WebGLTexture }
 
 const MAX = 1920
 
-export type DrawOptions = { /** Crop into the middle */ zoom?: number; /** Long side over short side. 4/3 unless told otherwise */ ratio?: number; mirror?: boolean; /** 0 to 1 */ strength?: number; /** Limits the short side, for previews */ maxWidth?: number; /** From stampLayer() */ stamp?: Sheet | null }
+export type DrawOptions = { /** Brightness in stops */ ev?: number; /** Crop into the middle */ zoom?: number; /** Long side over short side. 4/3 unless told otherwise */ ratio?: number; mirror?: boolean; /** 0 to 1 */ strength?: number; /** Limits the short side, for previews */ maxWidth?: number; /** From stampLayer() */ stamp?: Sheet | null }
 
 /** Renders any source through a recipe into a 2D canvas, cropped to `ratio`, or its inverse if the source is tall. */
 export class Engine {
@@ -66,6 +85,8 @@ export class Engine {
   private gl: WebGL2RenderingContext
   private grade: Program
   private bright: Program
+  private smear: Program
+  private streak: Target
   private blur: Program
   private finish: Program
   private cam: WebGLTexture
@@ -79,6 +100,7 @@ export class Engine {
     this.gl = gl
     this.grade = this.program(GRADE)
     this.bright = this.program(BRIGHT)
+    this.smear = this.program(SMEAR)
     this.blur = this.program(BLUR)
     this.finish = this.program(FINISH)
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
@@ -86,6 +108,7 @@ export class Engine {
     gl.enableVertexAttribArray(0)
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
     this.cam = this.texture()
+    this.streak = this.target(320, 1)
     this.tallBloom = [this.target(120, 160), this.target(120, 160)]
     this.wideBloom = [this.target(160, 120), this.target(160, 120)]
   }
@@ -101,18 +124,19 @@ export class Engine {
   }
 
   /** Draw the loaded frame. */
-  draw(out: Pen, r: Recipe, srcW: number, srcH: number, { mirror = false, strength = 1, maxWidth = MAX, stamp = null, ratio = 4 / 3, zoom = 1 }: DrawOptions = {}) {
+  draw(out: Pen, r: Recipe, srcW: number, srcH: number, { mirror = false, strength = 1, maxWidth = MAX, stamp = null, ratio = 4 / 3, zoom = 1, ev = 0 }: DrawOptions = {}) {
     const { gl } = this, long = Math.round((Math.min(maxWidth, r.width) * 4) / 3), short = Math.round(long / ratio), wide = srcW > srcH
     const w = wide ? long : short, h = wide ? short : long, bw = wide ? 160 : 120, bh = wide ? 120 : 160
     const ar = srcW / srcH, want = wide ? ratio : 1 / ratio
     const g = this.use(this.grade, this.sized(w, h).fbo, w, h, this.cam)
-    gl.uniform2f(g('crop'), Math.min(1, want / ar) / zoom, Math.min(1, ar / want) / zoom)
+    const crop = [Math.min(1, want / ar) / zoom, Math.min(1, ar / want) / zoom] as const
+    gl.uniform2f(g('crop'), ...crop)
     gl.uniform2f(g('size'), w, h)
     gl.uniform1i(g('mode'), r.mode ?? 0)
     if (stamp) this.loadStamp(stamp)
     gl.uniform1i(g('st'), 2)
     const f: Record<string, number> = {
-      dated: +!!stamp,
+      dated: +!!stamp, gain: 2 ** ev,
       mirror: +mirror, amount: strength, seed: Math.random(), sat: r.sat, con: r.contrast, pivot: r.pivot, lift: r.lift,
       vig: r.vignette ?? 0, noise: r.noise * strength, mono: +!!r.monoNoise, bleed: (r.colourBleed ?? 0) * strength,
     }
@@ -130,11 +154,17 @@ export class Engine {
         gl.uniform2f(u('dir'), x, y); gl.uniform1f(u('sigma'), r.bloom.radius * 120); this.tri()
       }
     }
+    if (r.smear) {
+      const s = this.use(this.smear, this.streak.fbo, 320, 1, this.cam)
+      gl.uniform2f(s('crop'), ...crop); gl.uniform1f(s('mirror'), +mirror); this.tri()
+    }
     // Safari copies the whole canvas out to draw from it, so there keep it no bigger than the picture.
     if (ios && (this.canvas.width !== w || this.canvas.height !== h)) Object.assign(this.canvas, { width: w, height: h })
     const e = this.use(this.finish, null, w, h, mid)
-    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, (wide ? this.wideBloom : this.tallBloom)[0].tex); gl.activeTexture(gl.TEXTURE0)
-    gl.uniform1i(e('b'), 1)
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, (wide ? this.wideBloom : this.tallBloom)[0].tex)
+    gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, this.streak.tex); gl.activeTexture(gl.TEXTURE0)
+    gl.uniform1i(e('b'), 1); gl.uniform1i(e('s'), 3)
+    gl.uniform1f(e('smear'), (r.smear ?? 0) * strength)
     gl.uniform2f(e('size'), w, h)
     gl.uniform1f(e('sharp'), (r.sharpen ?? 0) * strength); gl.uniform1f(e('bloom'), (r.bloom?.amount ?? 0) * strength); gl.uniform1f(e('scan'), (r.scanlines ?? 0) * strength)
     this.tri()

@@ -60,6 +60,9 @@ final class Hal: NSObject, WKScriptMessageHandlerWithReply {
         case "clipCancel": dropClip()
         case "phone": return ["torch": lamp != nil, "battery": Double(UIDevice.current.batteryLevel)]
         case "torch": try light(args["on"] as? Bool ?? false)
+        case "focus": focus(at: CGPoint(x: args["x"] as? Double ?? 0.5, y: args["y"] as? Double ?? 0.5))
+        case "paste": return ["text": UIPasteboard.general.string ?? ""]
+        case "shareText": await share(args["text"] as? String ?? "")
         case "screenLight": brighten(args["on"] as? Bool ?? false)
         case "buzz": buzzer.play(times: numbers(args["times"]), force: numbers(args["force"]))
         case "log": NSLog("HalCam: %@", args["text"] as? String ?? "")
@@ -112,9 +115,9 @@ final class Hal: NSObject, WKScriptMessageHandlerWithReply {
     }
 
     @MainActor
-    private func share(_ file: URL) async {
+    private func share(_ thing: Any) async {
         await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
-            let sheet = UIActivityViewController(activityItems: [file], applicationActivities: nil)
+            let sheet = UIActivityViewController(activityItems: [thing], applicationActivities: nil)
             sheet.completionWithItemsHandler = { [unowned sheet] app, finished, _, _ in
                 // Backing out of one app returns to the sheet, so that is not the end yet.
                 guard finished || app == nil else { return }
@@ -198,6 +201,17 @@ final class Hal: NSObject, WKScriptMessageHandlerWithReply {
         try lamp.lockForConfiguration()
         defer { lamp.unlockForConfiguration() }
         if on { try lamp.setTorchModeOn(level: AVCaptureDevice.maxAvailableTorchLevel) } else { lamp.torchMode = .off }
+    }
+
+    /// Points count from the sensor's own corner, which is the opposite one when the phone is the other way round.
+    private func focus(at p: CGPoint) {
+        guard let camera = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back), camera.isFocusPointOfInterestSupported,
+              camera.isFocusModeSupported(.continuousAutoFocus), (try? camera.lockForConfiguration()) != nil else { return }
+        defer { camera.unlockForConfiguration() }
+        let flip = controller.view.window?.windowScene?.interfaceOrientation == .landscapeLeft
+        camera.focusPointOfInterest = flip ? CGPoint(x: 1 - p.x, y: 1 - p.y) : p
+        camera.focusMode = .continuousAutoFocus
+        NSLog("HalCam: focus at %.2f %.2f, adjusting %d", p.x, p.y, camera.isAdjustingFocus ? 1 : 0)
     }
 
     /// Full brightness while the white screen acts as the selfie flash.

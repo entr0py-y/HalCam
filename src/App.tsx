@@ -15,6 +15,6 @@ export function App() {
   useEffect(() => buttonHaptics(), [])
   useEffect(() => buttonSounds(() => sound.current), [])
   return mode === 'play'
-    ? <Roll onMode={setMode} />
+    ? <Roll onMode={setMode} films={settings.films} />
     : <Shoot mode={mode} onMode={setMode} settings={settings} set={set} />
 }

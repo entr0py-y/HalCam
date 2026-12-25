@@ -1,25 +1,30 @@
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Camera, type Facing } from './camera/camera'
 import { Recorder } from './camera/recorder'
 import { TapeRecorder } from './camera/tape'
-import type { Sheet } from './engine/canvas'
-import { develop, stampLayer, thumbnail, toOriginal, type Look } from './engine/develop'
+import type { Pen, Sheet } from './engine/canvas'
+import { addShot, develop, SHOTS, stampLayer, thumbnail, toOriginal, type Look } from './engine/develop'
+import { toJpeg } from './engine/encode'
 import { getEngine } from './engine/engine'
-import { QUALITY, qualityOf, RECIPES, recipeOf, tuned } from './engine/recipes'
+import { FILMS_MAX, fromCode, KNOBS, mix, recipeOf, toCode, type Film } from './engine/films'
+import { QUALITY, qualityOf, RECIPES, tuned } from './engine/recipes'
 import { feel } from './haptics'
 import { ios, lcdWidth } from './ios'
-import { catchBack, openLink, REPO, heldTurn, onBattery, onVolumeKey, saveToGallery, screenLight } from './native'
+import { catchBack, openLink, paste, REPO, heldTurn, onBattery, onVolumeKey, saveToGallery, screenLight, shareText } from './native'
 import { newId, putShot } from './roll/store'
 import { clockText, fromInput, GRIDS, nextOf, openPicker, stampText, toInput, type Settings } from './settings'
 import { beep, irisSound, notchSound, shutterSound } from './sound'
 import { Body, type Key, type Mode, type Pad } from './ui/Body'
+import { FilmPanel, NameKeys } from './ui/FilmMaker'
 import { Icon } from './ui/icons'
 import { Roller } from './ui/Roller'
 import { Iris } from './ui/Iris'
 
 /** The selfie camera sees the room the other way round, so an upright phone needs the opposite quarter turn. */
 const photoTurn = (facing: Facing): Look['turn'] => { const t = heldTurn(); return facing === 'user' && t ? (t === 90 ? -90 : 90) : t }
+const third = (ev: number) => Math.round(ev * 3) / 3 // cameras count brightness in thirds
+const evText = (ev: number) => `${ev > 0 ? '+' : ''}${ev.toFixed(1)}`
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms))
 
 export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'; onMode: (m: Mode) => void; settings: Settings; set: (p: Partial<Settings>) => void }) {
@@ -39,6 +44,11 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
   const irisOpen = useRef(false)
   const [zoom, setZoom] = useState(1)
   const [maxZoom, setMaxZoom] = useState(4)
+  const [ev, setEv] = useState(0)
+  const [spot, setSpot] = useState<{ x: number; y: number; id: number; set: boolean } | null>(null) // where the last tap was, in percent
+  const [making, setMaking] = useState<{ film: Film; was: string | null } | null>(null) // a home-made film being worked on
+  const [naming, setNaming] = useState(false)
+  const [thrown, setThrown] = useState<{ code: string; at: number } | null>(null)
   const battery = useBattery()
   const [lcd] = useState(lcdWidth)
 
@@ -52,13 +62,17 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
   const cancelTimer = useRef(false)
   const clip = useRef<{ stamp: Sheet | null; thumb: Blob | null } | null>(null)
 
-  const recipe = recipeOf(settings.camera), ratio = settings.wide ? 16 / 9 : 4 / 3
+  const films = useMemo(() => [...RECIPES, ...settings.films.map(recipeOf)], [settings.films])
+  const own = settings.films.includes(settings.camera)
+  const recipe = useMemo(() => (making ? mix(making.film) : recipeOf(settings.camera)), [making, settings.camera]), ratio = settings.wide ? 16 / 9 : 4 / 3
   const cameraTime = () => Date.now() + settings.clock
+  const live = recording !== null
   const say = (text: string, ms = 2500) => { setNote(text); setTimeout(() => setNote(n => (n === text ? '' : n)), ms) }
 
   // The draw loop reads the latest values from here instead of restarting.
-  const now = useRef({ mode, settings, panel })
-  now.current = { mode, settings, panel }
+  const digital = useRef(0) // the part of the brightness the camera could not do itself
+  const now = useRef({ mode, settings, panel, recipe, films })
+  now.current = { mode, settings, panel, recipe, films }
 
   const startCamera = useCallback(async (face?: Facing, lens?: number) => {
     setReady(false)
@@ -66,6 +80,7 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
       await camera.open(face, lens)
       setFacing(camera.facing); setLensNames(camera.lenses.map(l => l.name)); setProblem(null); setReady(true)
       setZoom(1); setMaxZoom(camera.maxZoom)
+      setEv(0); digital.current = 0; setSpot(null)
       // the camera reports its real zoom range a little after it opens
       for (const ms of [400, 1000, 2500]) setTimeout(() => setMaxZoom(camera.maxZoom), ms)
       setTimeout(() => {
@@ -122,27 +137,27 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
       const guess = ios && performance.now() - heard > 500 && (odd = !odd)
       if (!camera.live || !(fresh || guess)) return
       fresh = false
-      const { mode, settings, panel } = now.current, { video } = camera, w = video.videoWidth, h = video.videoHeight
+      const { mode, settings, panel, recipe, films } = now.current, { video } = camera, w = video.videoWidth, h = video.videoHeight
       const mirror = camera.facing === 'user', screen = view.current?.getContext('2d')
       try {
         const engine = getEngine(), ratio = settings.wide ? 16 / 9 : 4 / 3
         if (panel === 'looks') {
           engine.load(video)
           for (let i = 0; i < 4; i++) { // half of them per frame
-            const r = RECIPES[turn++ % RECIPES.length], ctx = thumbs.current.get(r.id)?.getContext('2d')
-            if (ctx) engine.draw(ctx, r, w, h, { mirror, maxWidth: 180, ratio, zoom: camera.cropZoom })
+            const r = films[turn++ % films.length], ctx = thumbs.current.get(r.id)?.getContext('2d')
+            if (ctx) engine.draw(ctx, r, w, h, { mirror, maxWidth: 180, ratio, zoom: camera.cropZoom, ev: digital.current })
           }
           return
         }
         if (!screen || panel) return
-        const r = tuned(recipeOf(settings.camera), settings.quality)
+        const r = tuned(recipe, settings.quality), ev = digital.current
         engine.load(video)
-        if (mode === 'photo') return engine.draw(screen, r, w, h, { mirror, maxWidth: Math.min(960, screen.canvas.width * 0.75), ratio, zoom: camera.cropZoom })
+        if (mode === 'photo') return engine.draw(screen, r, w, h, { mirror, maxWidth: Math.min(960, screen.canvas.width * 0.75), ratio, zoom: camera.cropZoom, ev })
         // Video: draw once for the recording, then copy it to the screen, flipped for selfies.
         const W = settings.quality > 3 ? 1440 : 960, H = Math.round(W / ratio / 2) * 2
         if ((film.width !== W || film.height !== H) && !clip.current) { film.width = W; film.height = H }
         const f = film.getContext('2d', { alpha: false })!
-        engine.draw(f, r, w, h, { maxWidth: film.width * 0.75, ratio, zoom: camera.cropZoom, stamp: clip.current?.stamp })
+        engine.draw(f, r, w, h, { maxWidth: film.width * 0.75, ratio, zoom: camera.cropZoom, ev, stamp: clip.current?.stamp })
         recorder.frame(film)
         screen.save()
         if (mirror) { screen.translate(screen.canvas.width, 0); screen.scale(-1, 1) }
@@ -160,7 +175,8 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
   useEffect(() => { if (mode === 'video' && ready) recorder.prepare(clipSize).catch(console.error) }, [mode, ready, recorder, clipSize.width, clipSize.height, clipSize.bitrate])
   useEffect(() => () => recorder.close(), [recorder])
 
-  useEffect(() => (panel ? catchBack(() => setPanel(null)) : undefined), [panel])
+  useEffect(() => (panel || making ? catchBack(() => (naming ? setNaming(false) : making ? setMaking(null) : setPanel(null))) : undefined), [panel, making, naming])
+  useEffect(() => { if (panel !== 'looks') setThrown(null) }, [panel])
 
   useEffect(() => {
     if (recording === null) return
@@ -169,8 +185,8 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
   }, [recording === null, recorder])
 
   /** Runs the self-timer. False if it was cancelled. */
-  const countdown = async () => {
-    for (let n = settings.timer; n > 0; n--) {
+  const countdown = async (from: number = settings.timer) => {
+    for (let n = from; n > 0; n--) {
       setCount(n); feel('click'); if (settings.sound) beep()
       for (let i = 0; i < 10 && !cancelTimer.current; i++) await wait(100)
       if (cancelTimer.current) { setCount(0); return false }
@@ -179,26 +195,39 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
     return true
   }
 
+  /** One untouched picture, with the flash if it is on. */
+  const grab = async () => {
+    if (settings.flash && camera.facing === 'environment' && camera.hasLight) return camera.withLight(() => camera.freeze())
+    if (!settings.flash || camera.facing !== 'user') return camera.freeze()
+    setWhite(true); await screenLight(true); await wait(550)
+    try { return await camera.freeze() } finally { setWhite(false); await screenLight(false) }
+  }
+
   const takePhoto = async () => {
     working.current = true; cancelTimer.current = false
-    const { sound, flash, printDate, camera: id, quality } = settings
+    const { sound, printDate, strip, quality } = settings
+    let sheet: Pen | null = null
     try {
-      if (!(await countdown())) return
-      setBusy(true)
-      const turn = photoTurn(camera.facing)
-      let frame: ImageBitmap
-      if (flash && camera.facing === 'environment' && camera.hasLight) frame = await camera.withLight(() => camera.freeze())
-      else if (flash && camera.facing === 'user') {
-        setWhite(true); await screenLight(true); await wait(550)
-        try { frame = await camera.freeze() } finally { setWhite(false); await screenLight(false) }
-      } else frame = await camera.freeze()
-      if (sound) shutterSound()
-      feel('capture')
-      setNote('SAVING')
-      const look: Look = { camera: id, strength: 1, quality, date: printDate ? cameraTime() : null, turn, ratio }
-      const photo = await develop(frame, frame.width, frame.height, look)
-      const [uri, original, small] = await Promise.all([saveToGallery(photo), toOriginal(frame), createImageBitmap(photo)])
-      frame.close()
+      const look: Look = { camera: settings.camera, strength: 1, quality, date: printDate || strip ? cameraTime() : null, turn: 0, ratio, ev: digital.current, strip }
+      let frame: ImageBitmap | undefined
+      for (let i = 0; i < (strip ? SHOTS : 1); i++) {
+        if (strip) setNote(`SHOT ${i + 1} OF ${SHOTS}`)
+        // between the shots of a strip there is always a moment to pull another face
+        if (!(await countdown(strip && i ? settings.timer || 2 : settings.timer))) { if (strip) say('STRIP STOPPED', 1500); return }
+        setBusy(true)
+        if (!i) look.turn = photoTurn(camera.facing)
+        frame = await grab()
+        if (sound) shutterSound()
+        feel('capture')
+        if (!strip) break
+        sheet = addShot(sheet, i, frame)
+        frame.close(); frame = undefined
+        if (i < SHOTS - 1) { await wait(350); setBusy(false) }
+      }
+      setNote(strip ? 'PRINTING' : 'SAVING')
+      const photo = sheet ? await develop(sheet.canvas, sheet.canvas.width, sheet.canvas.height, look) : await develop(frame!, frame!.width, frame!.height, look)
+      const [uri, original, small] = await Promise.all([saveToGallery(photo), sheet ? toJpeg(sheet.canvas, 0.93) : toOriginal(frame!), createImageBitmap(photo)])
+      frame?.close()
       await putShot({ id: newId(), at: Date.now(), kind: 'photo', uri, look, thumb: await thumbnail(small) }, { original, photo })
       small.close()
       if (uri) setNote('')
@@ -206,9 +235,9 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
       // Show the result for a moment, like a digicam does. The next shot can interrupt it.
       const url = URL.createObjectURL(photo)
       setReview(url)
-      setTimeout(() => { setReview(r => (r === url ? null : r)); URL.revokeObjectURL(url) }, 1000)
+      setTimeout(() => { setReview(r => (r === url ? null : r)); URL.revokeObjectURL(url) }, strip ? 2500 : 1000)
     } catch (e) { console.error(e); feel('error'); say('NOT SAVED. TRY AGAIN') }
-    finally { setCount(0); setBusy(false); working.current = false }
+    finally { setCount(0); setBusy(false); working.current = false; if (sheet) sheet.canvas.width = 0 }
   }
 
   const startClip = async () => {
@@ -239,6 +268,7 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
   const press = () => {
     if (clip.current) return void stopClip()
     if (working.current) { cancelTimer.current = true; return }
+    if (making) return
     if (panel) return setPanel(null)
     if (!camera.live) return
     void (mode === 'photo' ? takePhoto() : startClip())
@@ -247,12 +277,86 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
   latestPress.current = press
   useEffect(() => onVolumeKey(() => latestPress.current()), [])
 
+  // ---- focus and brightness: tap the picture to aim, slide up or down on it to go brighter or darker
+  const brighten = (to: number) => { setEv(to); digital.current = camera.expose(to) }
+  const aims = useRef(0)
+  const aim = async (x: number, y: number) => {
+    const id = ++aims.current, crop = frameCrop(camera.video, ratio, camera.cropZoom)
+    setSpot({ x: x * 100, y: y * 100, id, set: false })
+    if (!live) feel('tick')
+    brighten(0)
+    const across = 0.5 + (x - 0.5) * crop.x, to = third(await camera.aim(facing === 'user' ? 1 - across : across, 0.5 + (y - 0.5) * crop.y).catch(() => 0))
+    if (id !== aims.current) return
+    brighten(to)
+    setSpot(s => s && { ...s, set: true })
+    if (!live) { feel('level'); if (settings.sound) beep() }
+    setTimeout(() => setSpot(s => (s?.id === id ? null : s)), 1500)
+  }
+  const slide = useRef<{ y: number; from: number; moved: boolean } | null>(null)
+  const finder = {
+    onPointerDown: (e: React.PointerEvent) => { if (!ready || busy) return; e.currentTarget.setPointerCapture(e.pointerId); slide.current = { y: e.clientY, from: ev, moved: false } },
+    onPointerMove: (e: React.PointerEvent) => {
+      const d = slide.current
+      if (!d) return
+      const by = (d.y - e.clientY) / e.currentTarget.getBoundingClientRect().height
+      if (!d.moved && Math.abs(by) < 0.06) return
+      d.moved = true
+      const to = Math.min(2, Math.max(-2, third(d.from + by * 4)))
+      if (to === ev) return
+      aims.current++ // a tap that is still measuring no longer matters
+      brighten(to)
+      if (!live) { feel('notch'); if (settings.sound) notchSound() }
+    },
+    onPointerUp: (e: React.PointerEvent) => {
+      const d = slide.current, r = e.currentTarget.getBoundingClientRect()
+      slide.current = null
+      if (d && !d.moved) void aim((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height)
+    },
+    onPointerCancel: () => { slide.current = null },
+  }
+
+  // ---- home-made films
+  const full = settings.films.length >= FILMS_MAX
+  const newFilm = () => {
+    if (full) return say('NO ROOM. BIN A FILM FIRST')
+    const from = fromCode(settings.camera)
+    setPanel(null); setMaking({ film: from ? { ...from, name: 'MY FILM' } : { name: 'MY FILM', base: recipe.id, knobs: KNOBS.map(() => 0) }, was: null })
+  }
+  const keepFilm = () => {
+    if (!making) return
+    const code = toCode(making.film), list = making.was ? settings.films.map(c => (c === making.was ? code : c)) : [...settings.films, code]
+    set({ films: [...new Set(list)], camera: code })
+    setMaking(null); setNaming(false); feel('saved'); say('FILM SAVED', 1500)
+  }
+  const pasteFilm = async () => {
+    const film = fromCode(await paste().catch(() => ''))
+    if (!film) { feel('error'); return say('COPY A FILM CODE FIRST') }
+    const code = toCode(film)
+    if (!settings.films.includes(code)) {
+      if (full) return say('NO ROOM. BIN A FILM FIRST')
+      set({ films: [...settings.films, code] })
+    }
+    set({ camera: code }); feel('saved'); say(`GOT ${film.name}`)
+  }
+  const sendFilm = async () => {
+    const copied = await shareText(`${recipe.name}, a film I made in HalCam: ${settings.camera}\nCopy this message, then in HalCam press FILM and PASTE.`).catch(e => { console.error(e); return null })
+    if (copied === null) say('COULD NOT SHARE')
+    else if (copied) say('CODE COPIED')
+  }
+  const binFilm = () => {
+    const at = settings.films.indexOf(settings.camera)
+    setThrown({ code: settings.camera, at })
+    set({ films: settings.films.filter(c => c !== settings.camera), camera: films[RECIPES.length + at - 1].id })
+  }
+  const unbinFilm = () => { if (thrown) { const back = [...settings.films]; back.splice(thrown.at, 0, thrown.code); set({ films: back, camera: thrown.code }); setThrown(null) } }
+
   const changeQuality = () => set({ quality: (settings.quality % QUALITY.length) + 1 })
   const changeGrid = () => set({ grid: (settings.grid + 1) % GRIDS.length })
   const changeTimer = () => set({ timer: nextOf([0, 3, 10] as const, settings.timer) })
   const changeLens = () => { const lens = (settings.lens + 1) % lensNames.length; set({ lens }); void startCamera('environment', lens) }
   const rows: { name: string; value: string; act: () => void }[] = [
     { name: 'QUALITY', value: qualityOf(settings.quality).name, act: changeQuality },
+    { name: 'BRIGHTNESS', value: evText(ev), act: () => brighten(ev >= 2 ? -2 : Math.min(2, third(ev + 2 / 3))) },
     { name: 'GRID', value: GRIDS[settings.grid].name, act: () => changeGrid() },
     { name: 'PICTURE SHAPE', value: settings.wide ? '16:9' : '4:3', act: () => set({ wide: !settings.wide }) },
     { name: 'TIMER', value: settings.timer ? `${settings.timer} SEC` : 'OFF', act: () => changeTimer() },
@@ -266,8 +370,8 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
     { name: 'STAR HALCAM', value: 'GITHUB', act: () => openLink(REPO) },
   ]
 
-  const live = recording !== null, still = live || busy || count > 0
-  const look = (by: number) => set({ camera: nextOf(RECIPES, recipe, by).id })
+  const still = live || busy || count > 0
+  const look = (by: number) => set({ camera: nextOf(films, films.find(f => f.id === settings.camera) ?? films[0], by).id })
   const openLooks = () => setPanel('looks')
 
   let pad: Pad
@@ -287,17 +391,31 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
   }
   const toggle = (p: 'menu' | 'looks') => () => setPanel(panel === p ? null : p)
   // top row, above the viewfinder
-  const keys: Key[] = [
+  const keys: Key[] = making ? [
+    { label: 'SAVE', icon: 'check', act: keepFilm },
+    { label: 'CANCEL', icon: 'cross', act: () => { setMaking(null); setNaming(false) } },
+    { label: 'RESET', icon: 'undo', off: making.film.knobs.every(v => !v), act: () => setMaking({ ...making, film: { ...making.film, knobs: KNOBS.map(() => 0) } }) },
+  ] : panel === 'looks' ? [
+    ...(thrown ? [{ label: 'UNDO', icon: 'undo', act: unbinFilm } as Key] : []),
+    { label: 'NEW', icon: 'add', act: newFilm },
+    { label: 'PASTE', icon: 'paste', act: () => void pasteFilm() },
+  ] : [
     { label: 'QUALITY', icon: 'quality', off: still, act: changeQuality },
     { label: settings.wide ? '16:9' : '4:3', icon: 'ratio', off: still, act: () => set({ wide: !settings.wide }) },
     { label: 'MENU', icon: 'menu', on: panel === 'menu', off: still, act: toggle('menu') },
   ]
   // round the pad: GRID above the zoom wheel, FLIP below it, FILM at the bottom right
-  const corners: (Key | null)[] = [
+  const filmKey: Key = { label: 'FILM', icon: 'looks', on: panel === 'looks', off: still, act: toggle('looks') }
+  const corners: (Key | null)[] = panel === 'looks' && own ? [
+    { label: 'EDIT', icon: 'edit', act: () => { setPanel(null); setMaking({ film: fromCode(settings.camera)!, was: settings.camera }) } },
+    { label: 'SEND', icon: 'send', act: () => void sendFilm() },
+    { label: 'BIN', icon: 'bin', act: binFilm },
+    filmKey,
+  ] : [
     { label: 'GRID', icon: 'grid', on: settings.grid > 0, off: busy, act: changeGrid },
-    null,
+    mode === 'photo' ? { label: 'STRIP', icon: 'strip', on: settings.strip, off: still, act: () => set({ strip: !settings.strip }) } : null,
     { label: 'FLIP', icon: 'flip', on: facing === 'user', off: still || !ready, act: () => void startCamera(facing === 'user' ? 'environment' : 'user', settings.lens) },
-    { label: 'FILM', icon: 'looks', on: panel === 'looks', off: still, act: toggle('looks') },
+    filmKey,
   ]
 
   const screen = (
@@ -308,6 +426,11 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
           {GRIDS[settings.grid].lines.map(at => <Fragment key={at}><i className="across" style={{ left: `${at}%` }} /><i className="down" style={{ top: `${at}%` }} /></Fragment>)}
         </div>
       )}
+      {!panel && !making && !problem && (
+        <div className="finder" style={{ aspectRatio: ratio }} {...finder}>
+          {spot && <i key={spot.id} className="spot" data-set={spot.set} style={{ left: `${spot.x}%`, top: `${spot.y}%` }} />}
+        </div>
+      )}
       <Iris open={iris} />
       {review && !panel && <img className="review" src={review} alt="Photo just taken" />}
       {!panel && !problem && (
@@ -316,6 +439,8 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
             <span>{live ? <span className="rec">REC {clockText(recording)}</span> : <><Icon name={mode} />{qualityOf(settings.quality).name}</>}</span>
             <span>
               {zoom > 1.01 && `${zoom.toFixed(1)}X`}
+              {Math.abs(ev) > 0.1 && <><Icon name="sun" />{evText(ev)}</>}
+              {settings.strip && mode === 'photo' && <Icon name="strip" />}
               {settings.timer > 0 && !live && <><Icon name="timer" />{settings.timer}</>}
               {settings.flash && <Icon name="flash" />}
               {battery !== null && <i className="battery" aria-label={`Battery ${Math.round(battery * 100)}%`}><b style={{ width: `${Math.max(8, battery * 100)}%` }} /></i>}
@@ -325,22 +450,24 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
           <div>
             {note || !ready
               ? <span role="status">{note || camera.waiting}</span>
-              : !review && <button className="name" disabled={still} onClick={openLooks}>{recipe.name}</button>}
+              : !review && <button className="name" disabled={still || !!making} onClick={openLooks}>{recipe.name}</button>}
             {settings.printDate && !review && <span className="date">{stampText(cameraTime())}</span>}
           </div>
         </div>
       )}
       {problem && <div className="page problem"><p>{problem}</p><button className="pill" onClick={() => void startCamera()}>TRY AGAIN</button></div>}
       {panel === 'looks' && (
-        <div className="page looks">
-          {RECIPES.map(r => (
-            <button key={r.id} aria-pressed={r.id === recipe.id} onClick={() => { set({ camera: r.id }); setPanel(null) }}>
+        <div className="page looks" data-more={films.length > 8}>
+          {films.map(r => (
+            <button key={r.id} aria-pressed={r.id === recipe.id} ref={el => { if (r.id === recipe.id) el?.scrollIntoView({ block: 'nearest' }) }} onClick={() => { set({ camera: r.id }); setPanel(null) }}>
               <canvas width={240} height={Math.round(240 / ratio)} ref={el => { if (el) thumbs.current.set(r.id, el); else thumbs.current.delete(r.id) }} />
               {r.name}
             </button>
           ))}
         </div>
       )}
+      {panel === 'looks' && note && <div className="flag" role="status">{note}</div>}
+      {making && naming && <NameKeys name={making.film.name} set={name => setMaking({ ...making, film: { ...making.film, name } })} done={() => setNaming(false)} />}
       {panel === 'menu' && (
         <div className="page menu">
           {rows.map((r, i) => <button key={r.name} ref={el => { if (i === Math.min(row, rows.length - 1)) el?.scrollIntoView({ block: 'nearest' }) }} data-at={i === Math.min(row, rows.length - 1)} onClick={() => { setRow(i); r.act() }}>{r.name}<b>{r.value}</b></button>)}
@@ -354,12 +481,18 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
   )
 
   return (
-    <Body mode={mode} roller={<Roller value={zoom} max={maxZoom} off={!ready || busy || !!panel} onTick={() => { if (settings.sound && !live) notchSound() }} onChange={z => { setZoom(z); void camera.zoom(z) }} />} onMode={m => { setPanel(null); onMode(m) }} locked={still} lcd={screen} keys={keys} corners={corners} pad={pad}
+    <Body mode={mode} roller={<Roller value={zoom} max={maxZoom} off={!ready || busy || !!panel} onTick={() => { if (settings.sound && !live) notchSound() }} onChange={z => { setZoom(z); void camera.zoom(z) }} />} onMode={m => { setPanel(null); onMode(m) }} locked={still} lcd={screen} panel={making && <FilmPanel film={making.film} change={p => setMaking({ ...making, film: { ...making.film, ...p } })} onName={() => { if (!naming && making.film.name === 'MY FILM') setMaking({ ...making, film: { ...making.film, name: '' } }); setNaming(!naming) }} />} keys={keys} corners={corners} pad={pad}
       shutter={{
         label: live ? 'Stop recording' : count ? 'Cancel timer' : mode === 'photo' ? 'Take photo' : 'Start recording',
         act: press, off: busy || !ready, look: live ? 'recording' : mode,
       }} />
   )
+}
+
+/** How much of the camera's frame ends up in a picture of this shape, across and down. The engine crops the same way. */
+function frameCrop({ videoWidth: w, videoHeight: h }: HTMLVideoElement, ratio: number, zoom: number) {
+  const have = w / h, want = w > h ? ratio : 1 / ratio
+  return { x: Math.min(1, want / have) / zoom, y: Math.min(1, have / want) / zoom }
 }
 
 function useBattery() {

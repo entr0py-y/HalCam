@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { develop, thumbnail, toOriginal, type Look } from '../engine/develop'
+import { recipeOf } from '../engine/films'
 import { qualityOf, QUALITY, RECIPES } from '../engine/recipes'
 import { feel } from '../haptics'
 import { ios } from '../ios'
@@ -9,7 +10,7 @@ import { Body, type Key, type Mode, type Pad } from '../ui/Body'
 import { Icon } from '../ui/icons'
 import { dropShot, listShots, newId, putShot, readFile, type Photo, type Shot } from './store'
 
-export function Roll({ onMode }: { onMode: (m: Mode) => void }) {
+export function Roll({ onMode, films }: { onMode: (m: Mode) => void; films: string[] }) {
   const [shots, setShots] = useState<Shot[] | null>(null)
   const [at, setAt] = useState(0)
   const [grid, setGrid] = useState(false)
@@ -225,7 +226,7 @@ export function Roll({ onMode }: { onMode: (m: Mode) => void }) {
     <>
       {shots && !shot && <div className="page problem"><p>No photos yet. Take one, or tap ADD to use one from your gallery.</p></div>}
       {shot && !grid && (shot.kind === 'photo'
-        ? <Still key={shot.id} thumb={shot.thumb} url={picture?.id === shot.id ? picture.url : null} />
+        ? <Still key={shot.id} strip={shot.look.strip} thumb={shot.thumb} url={picture?.id === shot.id ? picture.url : null} />
         : <video key={shot.id} ref={film} className="still" src={playable(shot.uri)} playsInline preload="auto" onClick={open}
             onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onError={() => say('VIDEO IS NOT IN THE GALLERY')} />)}
       {grid && (
@@ -241,7 +242,7 @@ export function Roll({ onMode }: { onMode: (m: Mode) => void }) {
           </div>
           {shot?.kind === 'video' && !playing && <button className="big" aria-label="Play" onClick={open}><Icon name="play" /></button>}
           <div>
-            <span role="status">{note || (busy && draft ? 'SAVING' : binned.length ? `${binned.length} IN THE BIN` : shot && !draft && !date && shot.kind === 'photo' ? RECIPES.find(r => r.id === shot.look.camera)?.name : '')}</span>
+            <span role="status">{note || (busy && draft ? 'SAVING' : binned.length ? `${binned.length} IN THE BIN` : shot && !draft && !date && shot.kind === 'photo' ? recipeOf(shot.look.camera).name : '')}</span>
           </div>
         </div>
       )}
@@ -252,17 +253,19 @@ export function Roll({ onMode }: { onMode: (m: Mode) => void }) {
   return (
     <Body mode="play" onMode={m => { if (m !== 'play') onMode(m) }} locked={busy || !!draft} lcd={lcd} keys={keys} corners={corners} pad={pad}
       shutter={{ label: 'Back to the camera', act: () => onMode('photo'), off: busy, look: 'photo' }}
-      panel={draft && <Editor look={draft} change={change} date={draft.date ?? lastDate.current ?? shot?.at ?? Date.now()} />} />
+      panel={draft && <Editor films={films} look={draft} change={change} date={draft.date ?? lastDate.current ?? shot?.at ?? Date.now()} />} />
   )
 }
 
-function Editor({ look, change, date }: { look: Look; change: (p: Partial<Look>) => void; date: number }) {
+function Editor({ films, look, change, date }: { films: string[]; look: Look; change: (p: Partial<Look>) => void; date: number }) {
   const day = useRef<HTMLInputElement>(null)
+  const [first] = useState(look.camera) // may be a home-made film that is gone from the list since
+  const all = [...RECIPES, ...[...new Set([...films, first])].filter(id => !RECIPES.some(r => r.id === id)).map(recipeOf)]
   return (
     <div className="editor">
       <span className="title">FILM</span>
       <div className="choices">
-        {RECIPES.map(r => <button key={r.id} className="pill" aria-pressed={r.id === look.camera} onClick={() => change({ camera: r.id })}>{r.name}</button>)}
+        {all.map(r => <button key={r.id} className="pill" aria-pressed={r.id === look.camera} onClick={() => change({ camera: r.id })}>{r.name}</button>)}
       </div>
       <label className="slide"><span>STRENGTH</span><output>{Math.round(look.strength * 100)}</output><input type="range" min={0} max={100} value={Math.round(look.strength * 100)} onChange={e => change({ strength: +e.target.value / 100 })} /></label>
       <label className="slide"><span>QUALITY</span><output>{qualityOf(look.quality).name}</output><input type="range" min={1} max={QUALITY.length} value={look.quality} onChange={e => change({ quality: +e.target.value })} /></label>
@@ -278,8 +281,10 @@ function useUrl(b: Blob) {
   return url
 }
 /** Shows the small picture at once, then the real one. */
-function Still({ thumb, url }: { thumb: Blob; url: string | null }) {
+function Still({ thumb, url, strip }: { thumb: Blob; url: string | null; strip?: boolean }) {
   const small = useUrl(thumb)
+  // a strip is far taller than the screen, so it is pulled through it by finger
+  if (strip && url) return <div className="page pull"><img src={url} alt="" draggable={false} /></div>
   return url || small ? <img className={url ? 'still' : 'still soft'} src={url ?? small} alt="" /> : null
 }
 /** `picked` is undefined unless choosing several. Holding a tile starts choosing. */
@@ -293,7 +298,7 @@ function Tile({ shot, on, picked, act, hold }: { shot: Shot; on: boolean; picked
       onPointerUp={cancel} onPointerCancel={cancel} onPointerLeave={cancel} onContextMenu={e => e.preventDefault()}
       onClick={() => { if (!held.current) act(); held.current = false }}>
       {url && <img src={url} alt="" loading="lazy" draggable={false} />}
-      {shot.kind === 'video' && <Icon name="video" />}
+      {shot.kind === 'video' ? <Icon name="video" /> : shot.look.strip && <Icon name="strip" />}
       {picked && <span className="tick"><Icon name="check" /></span>}
     </button>
   )

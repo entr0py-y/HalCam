@@ -1,6 +1,7 @@
 package com.halcam.app;
 
 import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
@@ -269,6 +270,29 @@ public class HalPlugin extends Plugin {
         } catch (Exception e) {
             call.reject("Could not open the link", e);
         }
+    }
+
+    @PluginMethod
+    public void shareText(PluginCall call) {
+        try {
+            Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, call.getString("text", ""));
+            getActivity().startActivity(Intent.createChooser(send, null));
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("Could not share", e);
+        }
+    }
+
+    /** The text that was last copied, or nothing. */
+    @PluginMethod
+    public void paste(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            ClipData copied = getContext().getSystemService(ClipboardManager.class).getPrimaryClip();
+            CharSequence text = copied == null || copied.getItemCount() == 0 ? "" : copied.getItemAt(0).coerceToText(getContext());
+            JSObject result = new JSObject();
+            result.put("text", text == null ? "" : text.toString());
+            call.resolve(result);
+        });
     }
 
     /** Runs the vibration motor. The patterns live in src/haptics.ts. */

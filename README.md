@@ -5,6 +5,10 @@
 A camera app for Android and iPhone that turns your phone into a 2000s digicam. Pick a film, press the shutter, and the photo comes out finished.
 
 - Eight looks: SILVER, VGA, POCKET, TAPE, SUNBURN, LILAC, BLEACH and NOIR, live in the viewfinder
+- Make your own film with seven sliders, and send it to a friend as a short code
+- STRIP: one press, four shots, one photobooth strip with the date on it
+- Tap to focus, slide up or down on the screen for brightness
+- Light streaks around lamps at night, like an old CCD sensor
 - Photos and video with sound, five quality levels, 16:9 or 4:3
 - Date stamp burned into the picture, with a clock you can set to any day
 - Roll: change the look, strength, quality or date afterwards, from the untouched original

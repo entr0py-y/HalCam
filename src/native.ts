@@ -14,6 +14,8 @@ type Hal = {
   screenLight(o: { on: boolean }): Promise<void>
   buzz(o: { times: number[]; force: number[] }): Promise<void>
   openUrl(o: { url: string }): Promise<void>
+  shareText(o: { text: string }): Promise<void>
+  paste(): Promise<{ text: string }>
   lenses(): Promise<{ lenses: { id: string; mm: number }[] }>
   catchBack(o: { on: boolean }): Promise<void>
   // iPhone only
@@ -24,6 +26,7 @@ type Hal = {
   shareData(o: { data: string; name: string }): Promise<void>
   phone(): Promise<{ torch: boolean; battery: number }>
   torch(o: { on: boolean }): Promise<void>
+  focus(o: { x: number; y: number }): Promise<void>
   addListener<T = void>(e: 'shutter' | 'back' | 'gravity' | 'battery', f: (data: T) => void): Promise<PluginListenerHandle>
 }
 const hal = ios ? (iosPlugin() as Hal) : registerPlugin<Hal>('Hal')
@@ -90,6 +93,16 @@ export const tape = {
 export const REPO = 'https://github.com/entr0py-y/HalCam'
 /** Opens in the phone's browser. */
 export const openLink = (url: string) => (native ? hal.openUrl({ url }) : Promise.resolve(window.open(url, '_blank')))
+/** Hands text to another app, or to the clipboard on a computer. True if it was copied instead of shared. */
+export async function shareText(text: string) {
+  if (native) { await hal.shareText({ text }); return false }
+  await navigator.clipboard.writeText(text)
+  return true
+}
+/** What was last copied. Empty if the phone won't say. */
+export const paste = async () => (native ? (await hal.paste()).text : await navigator.clipboard.readText().catch(() => prompt('Paste the film code here') ?? ''))
+/** Asks an iPhone's back camera to focus there. Browsers on iPhones can't. */
+export const focusAt = (x: number, y: number) => hal.focus({ x, y }).catch(console.warn)
 export const buzz = (times: number[], force: number[]) => { if (native) void hal.buzz({ times, force }).catch(() => {}) }
 export const screenLight = (on: boolean) => (native ? hal.screenLight({ on }) : Promise.resolve())
 

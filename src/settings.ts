@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 
 export type Settings = {
-  camera: string; quality: number; flash: boolean; printDate: boolean; sound: boolean; haptics: boolean; timer: 0 | 3 | 10; lens: number; grid: number; wide: boolean
+  camera: string; quality: number; flash: boolean; printDate: boolean; sound: boolean; haptics: boolean; timer: 0 | 3 | 10; lens: number; grid: number; wide: boolean; strip: boolean
+  /** Codes of home-made films, see engine/films.ts */
+  films: string[]
   /** How far the camera's clock is from the real time, so the stamp can say 2003 */
   clock: number
 }
-const DEFAULTS: Settings = { camera: 'silver', quality: 3, flash: false, printDate: false, sound: true, haptics: true, timer: 0, lens: 0, grid: 0, wide: true, clock: 0 }
+const DEFAULTS: Settings = { camera: 'silver', quality: 3, flash: false, printDate: false, sound: true, haptics: true, timer: 0, lens: 0, grid: 0, wide: true, strip: false, films: [], clock: 0 }
 
 export function useSettings() {
   const [settings, setAll] = useState<Settings>(() => {

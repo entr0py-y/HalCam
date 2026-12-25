@@ -1,6 +1,6 @@
 import { canvas } from '../engine/canvas'
 import { ios } from '../ios'
-import { backLenses, phoneLight, type Lens } from '../native'
+import { backLenses, focusAt, phoneLight, type Lens } from '../native'
 
 export type Facing = 'environment' | 'user'
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -69,11 +69,12 @@ export class Camera {
     this.stream = undefined
     this.video.remove()
     this.cropZoom = 1
+    this.orders = {}
   }
 
   async light(on: boolean) {
     if (!this.webLight && phoneLight.there) return void (await phoneLight.set(on))
-    if (this.webLight) await this.track!.applyConstraints({ advanced: [{ torch: on } as MediaTrackConstraintSet] }).catch(() => {})
+    if (this.webLight) await this.track!.applyConstraints({ advanced: [{ ...this.orders, torch: on } as MediaTrackConstraintSet] }).catch(() => {})
   }
 
   /** Runs `grab` with the light on, once the exposure has settled. */
@@ -88,21 +89,60 @@ export class Camera {
   /** How much of the zoom has to be done by cropping. */
   cropZoom = 1
 
-  private zoomTo?: number
-  private zooming = false
-  /** Newest value wins, so a fast roll doesn't pile up behind the camera. */
   async zoom(value: number) {
     if (this.lensZoom <= 1) { this.cropZoom = value; return }
     this.cropZoom = 1
-    this.zoomTo = value
-    if (this.zooming) return
-    this.zooming = true
-    while (this.zoomTo !== undefined && this.track) {
-      const zoom = this.zoomTo
-      this.zoomTo = undefined
-      await this.track.applyConstraints({ advanced: [{ zoom } as MediaTrackConstraintSet] }).catch(() => {})
+    await this.tell({ zoom: value })
+  }
+
+  private orders: Record<string, unknown> = {}
+  private fresh = false
+  private telling = false
+  /** Newest values win, so a fast roll doesn't pile up behind the camera. Each message repeats the earlier ones, or some phones forget them. */
+  private async tell(what: Record<string, unknown>) {
+    Object.assign(this.orders, what)
+    this.fresh = true
+    if (this.telling) return
+    this.telling = true
+    while (this.fresh && this.track) {
+      this.fresh = false
+      await this.track.applyConstraints({ advanced: [{ ...this.orders } as MediaTrackConstraintSet] }).catch(() => {})
     }
-    this.zooming = false
+    this.telling = false
+  }
+
+  /** Brightness in stops. Returns how much of it the camera could not do, for the engine to add. */
+  expose(ev: number) {
+    const can = (this.track?.getCapabilities?.() as { exposureCompensation?: { min: number; max: number } } | undefined)?.exposureCompensation
+    if (!can || can.max <= can.min) return ev
+    const real = Math.min(can.max, Math.max(can.min, ev))
+    void this.tell({ exposureCompensation: real })
+    return ev - real
+  }
+
+  /**
+   * Focus on a spot, given from 0 to 1 across the whole frame, and see how bright it is.
+   * Returns the brightness change that would suit it. Where the camera meters the spot itself, that comes out near 0.
+   */
+  async aim(x: number, y: number) {
+    const can = this.track?.getCapabilities?.() as { focusMode?: string[] } | undefined
+    if (ios) { if (this.facing === 'environment') void focusAt(x, y) }
+    else if (can?.focusMode?.includes('continuous')) {
+      // phones count from the sensor's own corner, which is the opposite one when held the other way round
+      const flip = screen.orientation?.angle === 270
+      await this.tell({ focusMode: 'continuous', pointsOfInterest: [{ x: flip ? 1 - x : x, y: flip ? 1 - y : y }] })
+      await wait(500)
+    }
+    if (!this.live) return 0
+    const { videoWidth: w, videoHeight: h } = this.video, side = h * 0.12, c = canvas(8, 8)
+    c.drawImage(this.video, Math.min(w - side, Math.max(0, x * w - side / 2)), Math.min(h - side, Math.max(0, y * h - side / 2)), side, side, 0, 0, 8, 8)
+    const { data } = c.getImageData(0, 0, 8, 8)
+    let sum = 0
+    for (let i = 0; i < data.length; i += 4) sum += data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114
+    c.canvas.width = 0
+    const seen = Math.min(0.97, Math.max(0.03, sum / 64 / 255))
+    // only part of the way, so snow stays white and a black cat stays black
+    return Math.min(2, Math.max(-2, 0.6 * Math.log2((1 - seen) / seen)))
   }
 
   /** Freeze the current frame, zoomed as shown. */

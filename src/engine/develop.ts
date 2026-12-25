@@ -2,28 +2,73 @@ import { ios } from '../ios'
 import { canvas, type Pen, type Sheet } from './canvas'
 import { toJpeg } from './encode'
 import { getEngine, type Source } from './engine'
-import { qualityOf, recipeOf, tuned } from './recipes'
+import { recipeOf } from './films'
+import { qualityOf, tuned } from './recipes'
+import { stampText } from '../settings'
 
 /** Clockwise turn needed so the photo is upright. */
 export type Turn = 0 | 90 | -90
 
 /** Everything needed to make the photo again from its original. */
-export type Look = { camera: string; strength: number; quality: number; date: number | null; turn: Turn; /** Long over short side, 4/3 if missing */ ratio?: number }
+export type Look = { camera: string; strength: number; quality: number; date: number | null; turn: Turn; /** Long over short side, 4/3 if missing */ ratio?: number; /** Brightness in stops */ ev?: number; /** The original is four shots, made into a photobooth strip */ strip?: boolean }
 
 /** Turn an original into a finished photo: recipe, real low-quality JPEG, enlarge. */
 export async function develop(src: Source, w: number, h: number, look: Look) {
+  if (look.strip) return developStrip(src, w, h, look)
+  return toJpeg((await picture(src, w, h, look, qualityOf(look.quality).out)).canvas, 0.92)
+}
+
+/** `size` is the short side of the picture if it were 4:3. */
+async function picture(src: Source, w: number, h: number, look: Look, size: number) {
   const r = tuned(recipeOf(look.camera), look.quality), wide = w > h, engine = getEngine(), ratio = look.ratio ?? 4 / 3
   const shape = (short: number) => { const long = Math.round((short * 4) / 3), other = Math.round(long / ratio); return wide ? [long, other] : [other, long] }
-  const small = canvas(...(shape(r.width) as [number, number])), [W, H] = shape(qualityOf(look.quality).out)
+  const small = canvas(...(shape(r.width) as [number, number])), [W, H] = shape(size)
   engine.load(src)
-  engine.draw(small, r, w, h, { strength: look.strength, ratio, stamp: look.date === null ? null : stampLayer(wide, ratio, look.turn, new Date(look.date), r.width) })
+  engine.draw(small, r, w, h, { strength: look.strength, ev: look.ev, ratio, stamp: look.date === null ? null : stampLayer(wide, ratio, look.turn, new Date(look.date), r.width) })
   const crushed = await createImageBitmap(await toJpeg(small.canvas, r.jpeg))
 
   const out = look.turn ? canvas(H, W) : canvas(W, H)
   out.imageSmoothingQuality = 'high'
   turned(out, look.turn, () => out.drawImage(crushed, -W / 2, -H / 2, W, H))
   crushed.close()
-  return toJpeg(out.canvas, 0.92)
+  return out
+}
+
+// ---- photobooth strips
+export const SHOTS = 4
+/** Adds one shot to the tall sheet that is a strip's original: the untouched 4:3 pictures, stacked. Pass null for the first one. */
+export function addShot(sheet: Pen | null, i: number, src: ImageBitmap): Pen {
+  const wide = src.width > src.height, W = wide ? 960 : 720, H = wide ? 720 : 960, s = Math.max(W / src.width, H / src.height)
+  sheet ??= canvas(W, H * SHOTS)
+  sheet.save()
+  sheet.beginPath(); sheet.rect(0, i * H, W, H); sheet.clip()
+  sheet.drawImage(src, (W - src.width * s) / 2, i * H + (H - src.height * s) / 2, src.width * s, src.height * s)
+  sheet.restore()
+  return sheet
+}
+
+/** Four pictures down a slip of paper, with the date under them instead of in them. */
+async function developStrip(sheet: Source, w: number, h: number, look: Look) {
+  const tall = h / SHOTS, edge = 44, gap = 24, foot = 118
+  let paper: Pen | undefined, W = 0, H = 0
+  for (let i = 0; i < SHOTS; i++) {
+    const one = canvas(w, tall)
+    one.drawImage(sheet, 0, i * tall, w, tall, 0, 0, w, tall)
+    const shot = await picture(one.canvas, w, tall, { ...look, date: null }, 630)
+    one.canvas.width = 0
+    if (!paper) {
+      W = shot.canvas.width; H = shot.canvas.height
+      paper = canvas(W + edge * 2, edge + SHOTS * (H + gap) - gap + foot)
+      paper.fillStyle = '#f6f3ea'; paper.fillRect(0, 0, paper.canvas.width, paper.canvas.height)
+    }
+    paper.drawImage(shot.canvas, edge, edge + i * (H + gap))
+    shot.canvas.width = 0
+  }
+  const line = paper!.canvas.height - foot / 2 + 4
+  paper!.fillStyle = '#2b2623'; paper!.textBaseline = 'middle'
+  paper!.font = "24px Michroma, sans-serif"; paper!.textAlign = 'right'; paper!.fillText('HalCam', edge + W, line)
+  if (look.date !== null) { paper!.font = "46px DotGothic16, monospace"; paper!.textAlign = 'left'; paper!.fillText(stampText(look.date), edge, line) }
+  return toJpeg(paper!.canvas, 0.92)
 }
 
 function turned(c: Pen, turn: number, paint: () => void) {
@@ -43,10 +88,10 @@ export async function toOriginal(src: ImageBitmap): Promise<Blob> {
   return toJpeg(out.canvas, 0.93)
 }
 
-/** Small square picture for the roll. */
+/** Small square picture for the roll. Of a strip, the top of it. */
 export async function thumbnail(src: ImageBitmap | Sheet, turn: Turn = 0) {
   const c = canvas(240, 240), s = 240 / Math.min(src.width, src.height)
-  turned(c, turn, () => c.drawImage(src, (-src.width * s) / 2, (-src.height * s) / 2, src.width * s, src.height * s))
+  turned(c, turn, () => c.drawImage(src, (-src.width * s) / 2, src.height > src.width * 2 ? -120 : (-src.height * s) / 2, src.width * s, src.height * s))
   return toJpeg(c.canvas, 0.75)
 }
 

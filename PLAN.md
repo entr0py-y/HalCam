@@ -127,5 +127,7 @@ lab.html      renders all eight cameras on one photo, for tuning
 - The APK is a debug build signed with this Mac's debug key. Updates install over it only if they are built on this Mac.
 - At 16:9, photos are 1600 x 900, or 1920 x 1080 at FINE and SUPER. Videos are 960 x 540, or 1440 x 810.
 - Video uses WebCodecs, not MediaRecorder, which dropped the start of clips while Android's encoder woke up (`src/camera/recorder.ts`).
+- A home-made film's id is its own code (`src/engine/films.ts`), so old photos can be redone after the film is changed or deleted. Keep the order of `RECIPES`: codes point into it.
+- Brightness goes to the camera where it can take it, and to the engine where it can't, as on iPhones. The part the engine did is saved with the photo as `ev`.
 - Originals live inside the app. Uninstalling HalCam deletes them, but not the photos in the gallery.
 - JPEG encoding must stay in the worker (`src/engine/encode.ts`). On the main thread it takes 4 seconds when the screen is still.
