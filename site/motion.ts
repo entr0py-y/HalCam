@@ -1,16 +1,17 @@
 // Everything on the page that has weight. One loop moves it all: things are pushed (by scrolling, a photo,
-// a breath of wind) and settle by themselves. Text is the exception: it moves in at a nearly even speed.
+// a breath of wind) and settle by themselves. Headings are the exception: they move in at a nearly even speed.
+// Text people read (the button list, the install steps, the table) stays still.
 
 const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v))
 const smooth = (t: number) => t * t * (3 - 2 * t)
-/** Text moves at an almost even speed: a straight line with only a little softness at both ends. */
+/** Headings move at an almost even speed: a straight line with only a little softness at both ends. */
 const nearlyStraight = (t: number) => t * .7 + smooth(t) * .3
-const SECONDS: Partial<Record<Kind, number>> = { word: .8, row: .4, plain: .4 }
+const SECONDS: Partial<Record<Kind, number>> = { word: .8, plain: .4 }
 /** The same "random" number every visit, -1 to 1. */
 const luck = (i: number, k: number) => { const s = Math.sin(i * 91.7 + k * 37.3) * 4375.5; return (s - Math.floor(s)) * 2 - 1 }
 const all = <T extends Element = HTMLElement>(q: string, from: ParentNode = document) => [...from.querySelectorAll<T & Element>(q)] as T[]
 
-type Kind = 'word' | 'print' | 'diagram' | 'dot' | 'row' | 'plain'
+type Kind = 'word' | 'print' | 'diagram' | 'dot' | 'plain'
 type Thing = { el: HTMLElement; kind: Kind; i: number; top: number; reach: number; wait: number; held: number; at: number; drawn: string; v: number; sway: number; sv: number }
 
 const [R, BEAD, PITCH] = [16, 18, 32]
@@ -46,7 +47,7 @@ export function motion(calm: boolean, stage: HTMLElement) {
     return { swing }
   }
 
-  const kinds: [string, Kind][] = [['.word', 'word'], ['.films li', 'print'], ['.diagram', 'diagram'], ['.diagram span', 'dot'], ['.install tr', 'row'], ['.parts li, .install li, .lead, .qr', 'plain']]
+  const kinds: [string, Kind][] = [['.word:not(.install *)', 'word'], ['.films li', 'print'], ['.diagram', 'diagram'], ['.diagram span', 'dot'], ['.lead', 'plain']]
   const things: Thing[] = kinds.flatMap(([q, kind]) => all(q).map((el, i) => ({ el, kind, i, top: 0, reach: 200, wait: 0, held: 0, at: 1, drawn: '', v: 0, sway: 0, sv: 0 })))
   let vh = 0, vw = 0, y = scrollY, lastY = y, rush = 0, gust = 3
   function measure() {
@@ -58,12 +59,12 @@ export function motion(calm: boolean, stage: HTMLElement) {
       // near the foot of the page there is less left to scroll, so those settle sooner
       t.reach = Math.max(40, Math.min(vh * .3, end - t.top - 60))
       // neighbours land one after another: seconds, from how far along the line they are
-      t.wait = t.kind === 'dot' ? .25 + t.i * .07 : t.kind === 'row' ? t.i * .015 : (t.el.offsetLeft / vw) * (t.kind === 'print' ? .22 : t.kind === 'word' ? .5 : .1)
+      t.wait = t.kind === 'dot' ? .25 + t.i * .07 : (t.el.offsetLeft / vw) * (t.kind === 'print' ? .22 : t.kind === 'word' ? .5 : .1)
     }
   }
 
   /** How much of it has to be on screen before it moves. Small text sets off just before it appears, so nobody waits to read. */
-  const due = (t: Thing) => t.kind === 'row' || t.kind === 'plain' ? (t.held > 0 ? -110 : -50) : t.reach * (t.held > 0 ? .1 : .4)
+  const due = (t: Thing) => t.kind === 'plain' ? (t.held > 0 ? -110 : -50) : t.reach * (t.held > 0 ? .1 : .4)
 
   function show(t: Thing) {
     const off = 1 - (SECONDS[t.kind] ? nearlyStraight(t.at) : t.at), a = luck(t.i, 1), b = luck(t.i, 2), s = light && t.kind !== 'print' ? 0 : t.sway, st = t.el.style
@@ -86,7 +87,6 @@ export function motion(calm: boolean, stage: HTMLElement) {
       if (!light) st.setProperty('--up', up.toFixed(2))
     } else if (t.kind === 'diagram') st.transform = `perspective(1500px) translateY(${(off * 90).toFixed(1)}px) rotateX(${(off * -34 - s * .22).toFixed(2)}deg) scale(${(1 - off * .09).toFixed(3)})`
     else if (t.kind === 'dot') { st.transform = `translateY(${(off * -70).toFixed(1)}px) scale(${clamp(.4 + t.at * .6, 0, 1.3).toFixed(3)})`; st.opacity = clamp(t.at * 2).toFixed(2) }
-    else if (t.kind === 'row') st.transform = `translateX(${(off * (70 + t.i * 16) + s * .4).toFixed(1)}px) rotate(${(off * 1.5).toFixed(2)}deg)`
     else st.transform = `translateY(${(off * 44 + s * .7).toFixed(1)}px) rotate(${(off * a * 4).toFixed(2)}deg)`
   }
 
