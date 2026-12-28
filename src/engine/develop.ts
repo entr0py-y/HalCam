@@ -76,7 +76,7 @@ async function developStrip(sheet: Source, w: number, h: number, look: Look) {
 }
 
 /** Any picture trimmed to 4:3 (or 3:4 if tall), kept to redo the look later. */
-export async function toOriginal(src: ImageBitmap): Promise<Blob> {
+export async function toOriginal(src: ImageBitmap | Sheet): Promise<Blob> {
   const wide = src.width > src.height, long = Math.max(src.width, src.height), short = Math.min(src.width, src.height)
   const s = Math.round(Math.min(1440, short, long * 0.75) / 3) * 3, W = wide ? (s * 4) / 3 : s, H = wide ? s : (s * 4) / 3, out = canvas(W, H)
   const scale = Math.max(W / src.width, H / src.height), w = src.width * scale, h = src.height * scale

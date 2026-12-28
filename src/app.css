@@ -45,7 +45,7 @@ header nav { display: flex; gap: 4px }
 .roller i::before { content: ''; position: absolute; inset: 2px 3px; border-radius: 4px; background: repeating-linear-gradient(180deg, #fdfdfe 0 1.500px, #c9ccd0 1.500px 4px, #6b6f73 5px 6.500px, #3a3d40 7px 9px) 0 var(--roll) / 100% 9px; transition: background-position .07s linear }
 .roller i::after { content: ''; position: absolute; inset: 2px 3px; border-radius: 4px; background: linear-gradient(180deg, #000000e0, #00000059 18%, #ffffff40 42%, #ffffff1a 56%, #0000004d 80%, #000000e0) }
 .zoom[data-off='true'] { opacity: .55 }
-.cluster .knob { width: 58px }
+.cluster .knob { width: 58px } .cluster :is(.c1, .c3) .knob { width: 66px }
 .cluster .pad { position: absolute; left: max(50%, 144px); top: 50%; translate: -50% -50% }
 .brand { display: flex; align-items: center; gap: 9px; font-size: 21px; text-shadow: 0 1px 0 #fff9 }
 .logo { width: 25px; height: 25px; filter: drop-shadow(0 1px 0 #fff9) }
@@ -109,6 +109,8 @@ header nav { display: flex; gap: 4px }
 .looks button { font-size: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; min-width: 0; min-height: 0 }
 .looks[data-more='true'] { grid-template-rows: none; grid-auto-rows: 104px }
 .flag { position: absolute; left: 50%; bottom: 8px; translate: -50% 0; padding: 4px 12px; background: var(--on); color: #0b0c0d; white-space: nowrap }
+/* there is a newer version. Sits above the bottom line of writing */
+.newer { position: absolute; left: 50%; bottom: 44px; translate: -50% 0; min-height: 44px; padding: 0 16px; background: var(--on); color: #0b0c0d; white-space: nowrap }
 /* typing a film's name */
 .typing { display: grid; grid-template-rows: 1fr auto auto; gap: 4px; padding: 6px 8px }
 .typing output { display: flex; align-items: center; justify-content: center; font-size: 26px; color: var(--on); white-space: pre }

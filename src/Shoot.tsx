@@ -4,6 +4,7 @@ import { Camera, type Facing } from './camera/camera'
 import { Recorder } from './camera/recorder'
 import { TapeRecorder } from './camera/tape'
 import type { Pen, Sheet } from './engine/canvas'
+import { combine, Ghost, type First } from './engine/double'
 import { addShot, develop, SHOTS, stampLayer, thumbnail, toOriginal, type Look } from './engine/develop'
 import { toJpeg } from './engine/encode'
 import { getEngine } from './engine/engine'
@@ -16,6 +17,7 @@ import { catchBack, openLink, paste, REPO, heldTurn, onBattery, onVolumeKey, sav
 import { newId, putShot } from './roll/store'
 import { clockText, fromInput, GRIDS, nextOf, openPicker, stampText, toInput, type Settings } from './settings'
 import { beep, irisSound, notchSound, shutterSound } from './sound'
+import { NEWS, shouldTell } from './update'
 import { Body, type Key, type Mode, type Pad } from './ui/Body'
 import { FilmPanel, NameKeys } from './ui/FilmMaker'
 import { Icon } from './ui/icons'
@@ -27,8 +29,10 @@ const photoTurn = (facing: Facing): Look['turn'] => { const t = heldTurn(); retu
 const third = (ev: number) => Math.round(ev * 3) / 3 // cameras count brightness in thirds
 const evText = (ev: number) => `${ev > 0 ? '+' : ''}${ev.toFixed(1)}`
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms))
+/** The first picture of a double. Kept out here, so it is still there after a look at the roll. */
+let held: First | null = null
 
-export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'; onMode: (m: Mode) => void; settings: Settings; set: (p: Partial<Settings>) => void }) {
+export function Shoot({ mode, onMode, settings, set, newer }: { mode: 'photo' | 'video'; onMode: (m: Mode) => void; settings: Settings; set: (p: Partial<Settings>) => void; /** A newer version of the app, if there is one */ newer: string | null }) {
   const [panel, setPanel] = useState<'looks' | 'menu' | null>(null)
   const [row, setRow] = useState(0)
   const [problem, setProblem] = useState<string | null>(null)
@@ -51,6 +55,8 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
   const [making, setMaking] = useState<{ film: Film; was: string | null } | null>(null) // a home-made film being worked on
   const [naming, setNaming] = useState(false)
   const [thrown, setThrown] = useState<{ code: string; at: number } | null>(null)
+  const [first, setFirst] = useState(held)
+  const [telling, setTelling] = useState(false) // about a newer version
   const battery = useBattery()
   const [lcd] = useState(lcdWidth)
 
@@ -70,6 +76,8 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
   const cameraTime = () => Date.now() + settings.clock
   const live = recording !== null
   const say = (text: string, ms = 2500) => { setNote(text); setTimeout(() => setNote(n => (n === text ? '' : n)), ms) }
+
+  const hold = (f: First | null) => { held?.frame.close(); held = f; setFirst(f) }
 
   // The draw loop reads the latest values from here instead of restarting.
   const digital = useRef(0) // the part of the brightness the camera could not do itself
@@ -129,6 +137,7 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
   }, [camera, startCamera, stopClip])
 
   useEffect(() => {
+    const ghost = new Ghost()
     let id = 0, turn = 0, fresh = false, frameId = 0, heard = 0, odd = false
     // The screen runs faster than the camera, so only draw when a new frame has arrived.
     const arrived = () => { fresh = true; heard = performance.now(); frameId = camera.video.requestVideoFrameCallback(arrived) }
@@ -154,7 +163,11 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
         if (!screen || panel) return
         const r = tuned(recipe, settings.quality), ev = digital.current
         engine.load(video)
-        if (mode === 'photo') return engine.draw(screen, r, w, h, { mirror, maxWidth: Math.min(960, screen.canvas.width * 0.75), ratio, zoom: camera.cropZoom, ev })
+        if (mode === 'photo') {
+          engine.draw(screen, r, w, h, { mirror, maxWidth: Math.min(960, screen.canvas.width * 0.75), ratio, zoom: camera.cropZoom, ev })
+          if (held) ghost.over(screen, held, { r: recipe, w, h, ratio, mirror, turn: photoTurn(camera.facing) })
+          return
+        }
         // Video: draw once for the recording, then copy it to the screen, flipped for selfies.
         const W = settings.quality > 3 ? 1440 : 960, H = Math.round(W / ratio / 2) * 2
         if ((film.width !== W || film.height !== H) && !clip.current) { film.width = W; film.height = H }
@@ -181,6 +194,11 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
 
   useEffect(() => (panel || making ? catchBack(() => (naming ? setNaming(false) : making ? setMaking(null) : setPanel(null))) : undefined), [panel, making, naming])
   useEffect(() => { if (panel !== 'looks') setThrown(null) }, [panel])
+  useEffect(() => {
+    if (!newer || !iris || !shouldTell(newer)) return
+    setTelling(true)
+    setTimeout(() => setTelling(false), 10000)
+  }, [newer, iris])
 
   useEffect(() => {
     if (recording === null) return
@@ -209,8 +227,8 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
 
   const takePhoto = async () => {
     working.current = true; cancelTimer.current = false
-    const { sound, printDate, strip, quality, frame: around } = settings
-    let sheet: Pen | null = null
+    const { sound, printDate, strip, double, quality, frame: around } = settings
+    let sheet: Pen | null = null // an original made of more than one shot
     try {
       const look: Look = { camera: settings.camera, strength: 1, quality, date: printDate || strip || around ? cameraTime() : null, turn: 0, ratio, ev: digital.current, strip, frame: around }
       let frame: ImageBitmap | undefined
@@ -230,14 +248,26 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
         frame.close(); frame = undefined
         if (i < SHOTS - 1) { await wait(60); setBlink('open'); await wait(290); setBusy(false) }
       }
+      if (double) {
+        const half = { frame: frame!, turn: look.turn, ev: digital.current }
+        if (!held) {
+          frame = undefined // stays open until the second one is in
+          hold(half)
+          await wait(60)
+          return say('NOW SHOT 2')
+        }
+        sheet = combine(held, half)
+        look.ev = 0
+      }
       setNote(strip ? 'PRINTING' : 'SAVING')
       setTimeout(() => setBlink(b => b && 'open'), 700) // a slow phone gets its view back before the photo is done
       const photo = sheet ? await develop(sheet.canvas, sheet.canvas.width, sheet.canvas.height, look) : await develop(frame!, frame!.width, frame!.height, look)
       // Show the result for a moment, like a digicam does: the blades open on it. The next shot can interrupt it.
       const url = URL.createObjectURL(photo)
       setReview(url); setBlink('open')
+      if (double) hold(null)
       setTimeout(() => { setReview(r => (r === url ? null : r)); URL.revokeObjectURL(url) }, strip ? 2800 : around ? 2100 : 1300)
-      const [uri, original, small] = await Promise.all([saveToGallery(photo), sheet ? toJpeg(sheet.canvas, 0.93) : toOriginal(frame!), createImageBitmap(photo)])
+      const [uri, original, small] = await Promise.all([saveToGallery(photo), strip ? toJpeg(sheet!.canvas, 0.93) : toOriginal(sheet?.canvas ?? frame!), createImageBitmap(photo)])
       frame?.close()
       await putShot({ id: newId(), at: Date.now(), kind: 'photo', uri, look, thumb: await thumbnail(small) }, { original, photo })
       small.close()
@@ -367,9 +397,15 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
     set({ frame: to })
     if (!panel) say(`FRAME: ${FRAMES[mode === 'video' ? to & CAMCORDER : to]}`, 1500)
   }
+  // one photo, then a strip of four, then two in one
+  const changeShots = () => {
+    set({ strip: !settings.strip && !settings.double, double: settings.strip })
+    say(settings.strip ? '2 SHOTS IN 1 PHOTO' : settings.double ? '1 SHOT' : `${SHOTS} SHOTS ON 1 STRIP`, 1800)
+  }
   const changeTimer = () => set({ timer: nextOf([0, 3, 10] as const, settings.timer) })
   const changeLens = () => { const lens = (settings.lens + 1) % lensNames.length; set({ lens }); void startCamera('environment', lens) }
   const rows: { name: string; value: string; act: () => void }[] = [
+    ...(newer ? [{ name: `VERSION ${newer} IS OUT`, value: 'GET IT', act: () => openLink(NEWS) }] : []),
     { name: 'QUALITY', value: qualityOf(settings.quality).name, act: changeQuality },
     { name: 'BRIGHTNESS', value: evText(ev), act: () => brighten(ev >= 2 ? -2 : Math.min(2, third(ev + 2 / 3))) },
     { name: 'GRID', value: GRIDS[settings.grid].name, act: () => changeGrid() },
@@ -430,7 +466,9 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
     filmKey,
   ] : [
     { label: 'GRID', icon: 'grid', on: settings.grid > 0, off: busy, act: changeGrid },
-    mode === 'photo' ? { label: 'STRIP', icon: 'strip', on: settings.strip, off: still, act: () => set({ strip: !settings.strip }) } : null,
+    mode !== 'photo' ? null
+      : first ? { label: 'UNDO', icon: 'undo', off: still, act: () => { hold(null); say('SHOT 1 IS GONE', 1500) } }
+      : { label: settings.strip ? 'STRIP' : settings.double ? 'DOUBLE' : 'SINGLE', icon: settings.strip ? 'strip' : settings.double ? 'double' : 'single', on: settings.strip || settings.double, off: still, act: changeShots },
     { label: 'FLIP', icon: 'flip', on: facing === 'user', off: still || !ready, act: () => void startCamera(facing === 'user' ? 'environment' : 'user', settings.lens) },
     filmKey,
   ]
@@ -458,6 +496,7 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
               {zoom > 1.01 && `${zoom.toFixed(1)}X`}
               {Math.abs(ev) > 0.1 && <><Icon name="sun" />{evText(ev)}</>}
               {settings.strip && mode === 'photo' && <Icon name="strip" />}
+              {settings.double && mode === 'photo' && <><Icon name="double" />{first ? 2 : 1}/2</>}
               {framed > 0 && <Icon name="frame" />}
               {settings.timer > 0 && !live && <><Icon name="timer" />{settings.timer}</>}
               {settings.flash && <Icon name="flash" />}
@@ -473,6 +512,7 @@ export function Shoot({ mode, onMode, settings, set }: { mode: 'photo' | 'video'
           </div>
         </div>
       )}
+      {telling && ready && !panel && !making && !problem && !still && !review && !note && <button className="newer" onClick={() => { setTelling(false); void openLink(NEWS) }}>VERSION {newer} IS OUT. GET IT</button>}
       {problem && <div className="page problem"><p>{problem}</p><button className="pill" onClick={() => void startCamera()}>TRY AGAIN</button></div>}
       {panel === 'looks' && (
         <div className="page looks" data-more={films.length > 8}>
