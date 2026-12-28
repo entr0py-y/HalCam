@@ -35,6 +35,9 @@ const log = $<HTMLDialogElement>('log')
 const read = () => { log.showModal(); log.querySelector('ol')!.scrollTop = 0; document.documentElement.style.overflow = 'hidden' }
 $('news').onclick = read
 $('shut').onclick = () => log.close()
+const get = log.querySelector<HTMLAnchorElement>('.get')! // this is where the app sends people when there is a newer one
+if (/iPhone|iPod/.test(navigator.userAgent)) get.hash = '#iphone'
+get.onclick = () => log.close()
 log.onclick = e => { if (e.target === log) log.close() } // a tap beside it
 log.onclose = () => { document.documentElement.style.overflow = '' }
 if (location.hash === '#updates') read()
