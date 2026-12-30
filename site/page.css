@@ -163,7 +163,7 @@ footer { padding-block: 40px calc(40px + env(safe-area-inset-bottom)); font-size
 #log h3 { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 12px }
 #log time { font-size: 1rem; font-weight: 500; color: var(--soft) }
 #log ul { display: grid; gap: 6px; margin-top: 10px }
-#log .get { display: inline-flex; align-items: center; min-height: 44px; margin-top: 8px; font-weight: 800 }
+#log .get { display: inline-flex; align-items: center; min-height: 44px; font-weight: 800 } #log .ways { display: flex; flex-wrap: wrap; gap: 0 20px; margin-top: 8px }
 #log ul li { position: relative; padding-left: 22px; line-height: 1.45; text-wrap: pretty }
 #log ul li::before { content: ''; position: absolute; left: 2px; top: .5em; width: 9px; height: 9px; border-radius: 50%; background: #ff5c9d }
 @media (prefers-reduced-motion: no-preference) {

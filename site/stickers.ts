@@ -29,9 +29,9 @@ const SPOTS: Spot[] = [
   { art: 'battery', in: '.parts', x: .83, y: '78px', size: 104, turn: -8, wide: true },
   { art: 'cd', in: '.parts', x: .71, y: '64px', size: 92, turn: 16, wide: true },
   { art: 'flower', in: '.parts', x: .84, y: '-34px', size: 62, turn: -12 },
-  { art: 'floppy', in: '.install', x: .37, y: '-150px', size: 98, turn: 11, wide: true },
+  { art: 'floppy', in: '.install', x: .84, y: '-150px', size: 98, turn: 11, wide: true },
   { art: 'card', in: '.install', x: .88, y: '40px', size: 82, turn: 9 },
-  { art: 'heart', in: '.install', x: .52, y: '-70px', size: 46, turn: -16, wide: true },
+  { art: 'heart', in: '.install', x: .72, y: '-70px', size: 46, turn: -16, wide: true },
   { art: 'flip', in: 'footer', x: .9, y: '-96px', size: 74, turn: -13, wide: true },
 ]
 
