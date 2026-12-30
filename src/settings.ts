@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 
 export type Settings = {
   camera: string; quality: number; flash: boolean; printDate: boolean; sound: boolean; haptics: boolean; timer: 0 | 3 | 10; lens: number; grid: number; wide: boolean; strip: boolean
+  /** With the flash on, photos get a slow one: the room smears, see engine/slow.ts */
+  slow: boolean
   /** Two photos in one, see engine/double.ts. Never on together with `strip` */
   double: boolean
   /** What goes on and around a picture, see engine/frames.ts */
@@ -11,7 +13,7 @@ export type Settings = {
   /** How far the camera's clock is from the real time, so the stamp can say 2003 */
   clock: number
 }
-const DEFAULTS: Settings = { camera: 'silver', quality: 3, flash: false, printDate: false, sound: true, haptics: true, timer: 0, lens: 0, grid: 0, wide: true, strip: false, double: false, frame: 0, films: [], clock: 0 }
+const DEFAULTS: Settings = { camera: 'silver', quality: 3, flash: false, slow: false, printDate: false, sound: true, haptics: true, timer: 0, lens: 0, grid: 0, wide: true, strip: false, double: false, frame: 0, films: [], clock: 0 }
 
 export function useSettings() {
   const [settings, setAll] = useState<Settings>(() => {

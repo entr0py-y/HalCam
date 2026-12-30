@@ -8,6 +8,7 @@ import { combine, Ghost, type First } from './engine/double'
 import { addShot, develop, SHOTS, stampLayer, thumbnail, toOriginal, type Look } from './engine/develop'
 import { toJpeg } from './engine/encode'
 import { getEngine } from './engine/engine'
+import { freezeInto, smear } from './engine/slow'
 import { camcorderLayer, CAMCORDER, FRAMES } from './engine/frames'
 import { FILMS_MAX, fromCode, KNOBS, mix, recipeOf, toCode, type Film } from './engine/films'
 import { QUALITY, qualityOf, RECIPES, tuned } from './engine/recipes'
@@ -218,11 +219,22 @@ export function Shoot({ mode, onMode, settings, set, newer }: { mode: 'photo' | 
   }
 
   /** One untouched picture, with the flash if it is on. */
-  const grab = async () => {
+  const flashed = async () => {
     if (settings.flash && camera.facing === 'environment' && camera.hasLight) return camera.withLight(() => camera.freeze())
     if (!settings.flash || camera.facing !== 'user') return camera.freeze()
     setWhite(true); await screenLight(true); await wait(550)
     try { return await camera.freeze() } finally { setWhite(false); await screenLight(false) }
+  }
+
+  /** The same, or a slow flash: first the room smears for a moment, then the flash freezes who is close. */
+  const grab = async () => {
+    if (!settings.flash || !settings.slow) return flashed()
+    if (settings.sound) notchSound()
+    setNote('WIGGLE THE PHONE')
+    const trail = await smear(camera.video, camera.cropZoom)
+    if (document.hidden) throw new Error('Left the app with the shutter open') // or the light would go on in a pocket
+    setNote('HOLD STILL')
+    return freezeInto(trail, await flashed())
   }
 
   const takePhoto = async () => {
@@ -402,6 +414,14 @@ export function Shoot({ mode, onMode, settings, set, newer }: { mode: 'photo' | 
     set({ strip: !settings.strip && !settings.double, double: settings.strip })
     say(settings.strip ? '2 SHOTS IN 1 PHOTO' : settings.double ? '1 SHOT' : `${SHOTS} SHOTS ON 1 STRIP`, 1800)
   }
+  // off, flash, slow flash. A video only has a light that is on or off
+  const changeFlash = () => {
+    if (mode === 'video') return set({ flash: !settings.flash })
+    const slow = settings.flash && !settings.slow
+    set({ flash: !settings.flash || slow, slow })
+    say(slow ? 'SLOW FLASH. MOVE IT' : settings.flash ? 'FLASH OFF' : 'FLASH ON', 1800)
+  }
+  const slow = settings.flash && settings.slow && mode === 'photo'
   const changeTimer = () => set({ timer: nextOf([0, 3, 10] as const, settings.timer) })
   const changeLens = () => { const lens = (settings.lens + 1) % lensNames.length; set({ lens }); void startCamera('environment', lens) }
   const rows: { name: string; value: string; act: () => void }[] = [
@@ -434,7 +454,7 @@ export function Shoot({ mode, onMode, settings, set, newer }: { mode: 'photo' | 
     pad = { up: { label: 'Up', act: () => move(-1) }, down: { label: 'Down', act: () => move(1) }, left: { label: 'Change', act: rows[at].act }, right: { label: 'Change', act: rows[at].act }, set: { label: 'Change', act: rows[at].act } }
   } else {
     pad = {
-      up: { label: 'Flash', icon: 'flash', on: settings.flash, off: still, act: () => set({ flash: !settings.flash }) },
+      up: { label: slow ? 'Slow flash' : 'Flash', icon: slow ? 'slow' : 'flash', on: settings.flash, off: still, act: changeFlash },
       down: { label: 'Self-timer', icon: 'timer', on: settings.timer > 0, off: still, act: changeTimer },
       left: { label: 'Previous camera', off: busy, act: () => look(-1) },
       right: { label: 'Next camera', off: busy, act: () => look(1) },
@@ -499,7 +519,7 @@ export function Shoot({ mode, onMode, settings, set, newer }: { mode: 'photo' | 
               {settings.double && mode === 'photo' && <><Icon name="double" />{first ? 2 : 1}/2</>}
               {framed > 0 && <Icon name="frame" />}
               {settings.timer > 0 && !live && <><Icon name="timer" />{settings.timer}</>}
-              {settings.flash && <Icon name="flash" />}
+              {settings.flash && <Icon name={slow ? 'slow' : 'flash'} />}
               {battery !== null && <i className="battery" aria-label={`Battery ${Math.round(battery * 100)}%`}><b style={{ width: `${Math.max(8, battery * 100)}%` }} /></i>}
             </span>
           </div>

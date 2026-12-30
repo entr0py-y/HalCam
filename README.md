@@ -15,7 +15,7 @@ A camera app for Android and iPhone that turns your phone into a 2000s digicam. 
 - Date stamp burned into the picture, with a clock you can set to any day
 - Binning a photo deletes it from the phone's gallery too (iPhones ask first)
 - Roll: change the look, strength, quality or date afterwards, from the untouched original
-- Zoom wheel, spirit level, grids, flash, self-timer, volume-button shutter
+- Zoom wheel, spirit level, grids, flash, slow flash (the room smears, your friend stays sharp), self-timer, volume-button shutter
 - No account, no server, works offline. When there is internet, it looks at the website to see if a newer version is out, and sends nothing about you
 
 ![SILVER](design/looks/silver.jpg)
